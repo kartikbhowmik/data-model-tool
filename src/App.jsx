@@ -8,14 +8,27 @@ import DocsEditor from './components/DocsEditor'
 import ErdCanvas from './components/ErdCanvas'
 import MobileNavigation from './components/MobileNavigation'
 
+import { useProjectStore } from './store/useProjectStore'
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('code')
   const [editorMode, setEditorMode] = useState('code')
+
+  const projects = useProjectStore((state) => state.projects)
+
+  const activeProjectId = useProjectStore(
+    (state) => state.activeProjectId
+  )
+
+  const activeProject =
+    projects.find((project) => project.id === activeProjectId) ||
+    projects[0]
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#0b1120] text-slate-200">
 
       <Toolbar
+        projectName={activeProject?.name}
         onMenuClick={() => setActiveTab('projects')}
       />
 
@@ -69,9 +82,7 @@ export default function App() {
         {/* Mobile Projects */}
         {activeTab === 'projects' && (
           <div className="min-h-0 flex-1 lg:hidden">
-            <Sidebar
-              onClose={() => setActiveTab('code')}
-            />
+            <Sidebar onClose={() => setActiveTab('code')} />
           </div>
         )}
 

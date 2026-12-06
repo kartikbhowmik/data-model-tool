@@ -8,9 +8,10 @@ import {
   Cloud,
 } from 'lucide-react'
 
-export default function Toolbar({ onMenuClick }) {
+export default function Toolbar({ onMenuClick, projectName }) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-[#111827] px-3 md:px-5">
+
       <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onMenuClick}
@@ -22,10 +23,12 @@ export default function Toolbar({ onMenuClick }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-sm font-semibold text-white md:text-base">
-              E-Commerce Schema
+              {projectName || 'Untitled Project'}
             </h1>
+
             <ChevronDown size={15} className="text-slate-500" />
           </div>
+
           <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
             <Cloud size={12} />
             Saved locally
@@ -34,12 +37,18 @@ export default function Toolbar({ onMenuClick }) {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <button className="hidden items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 sm:flex">
+        <button
+          disabled
+          className="hidden cursor-not-allowed items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-500 sm:flex"
+        >
           <Share2 size={15} />
           Share
         </button>
 
-        <button className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500">
+        <button
+          disabled
+          className="flex cursor-not-allowed items-center gap-2 rounded-lg bg-blue-600/50 px-3 py-2 text-sm font-medium text-white/70"
+        >
           <Download size={15} />
           <span className="hidden sm:inline">Export</span>
         </button>
