@@ -7,105 +7,205 @@ import {
   MiniMap,
   MarkerType,
   useReactFlow,
+  useNodesState,
+  useEdgesState,
 } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Maximize, WandSparkles } from 'lucide-react'
 
-const initialNodes = [
-  {
-    id: 'users',
-    position: { x: 80, y: 100 },
-    data: {
-      label: (
-        <div className="w-52 overflow-hidden rounded-lg border border-blue-500/40 bg-[#111827] text-left shadow-xl">
-          <div className="border-b border-blue-500/40 bg-blue-500/15 px-3 py-2 font-semibold text-blue-400">
-            👤 users
-          </div>
-          <div className="space-y-2 p-3 text-xs text-slate-300">
-            <p>🔑 id <span className="text-slate-500">uuid</span></p>
-            <p>email <span className="text-slate-500">varchar</span></p>
-            <p>name <span className="text-slate-500">varchar</span></p>
-            <p>created_at <span className="text-slate-500">timestamp</span></p>
-          </div>
-        </div>
-      ),
-    },
-    style: { background: 'transparent', border: 'none', padding: 0, width: 208 },
-  },
-  {
-    id: 'products',
-    position: { x: 430, y: 100 },
-    data: {
-      label: (
-        <div className="w-52 overflow-hidden rounded-lg border border-purple-500/40 bg-[#111827] text-left shadow-xl">
-          <div className="border-b border-purple-500/40 bg-purple-500/15 px-3 py-2 font-semibold text-purple-400">
-            📦 products
-          </div>
-          <div className="space-y-2 p-3 text-xs text-slate-300">
-            <p>🔑 id <span className="text-slate-500">uuid</span></p>
-            <p>name <span className="text-slate-500">varchar</span></p>
-            <p>price <span className="text-slate-500">decimal</span></p>
-          </div>
-        </div>
-      ),
-    },
-    style: { background: 'transparent', border: 'none', padding: 0, width: 208 },
-  },
-  {
-    id: 'orders',
-    position: { x: 80, y: 370 },
-    data: {
-      label: (
-        <div className="w-52 overflow-hidden rounded-lg border border-emerald-500/40 bg-[#111827] text-left shadow-xl">
-          <div className="border-b border-emerald-500/40 bg-emerald-500/15 px-3 py-2 font-semibold text-emerald-400">
-            🛒 orders
-          </div>
-          <div className="space-y-2 p-3 text-xs text-slate-300">
-            <p>🔑 id <span className="text-slate-500">uuid</span></p>
-            <p>🔗 user_id <span className="text-slate-500">uuid</span></p>
-            <p>total <span className="text-slate-500">decimal</span></p>
-          </div>
-        </div>
-      ),
-    },
-    style: { background: 'transparent', border: 'none', padding: 0, width: 208 },
-  },
-]
+// Convert parser cardinality into a readable edge label.
+const cardinalityLabels = {
+  'one-to-many': '1 : N',
+  'many-to-one': 'N : 1',
+  'one-to-one': '1 : 1',
+  'many-to-many': 'N : M',
+}
 
-const initialEdges = [
-  {
-    id: 'users-orders',
-    source: 'users',
-    target: 'orders',
-    animated: true,
-    label: '1 : N',
-    style: { stroke: '#3b82f6', strokeWidth: 2 },
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
-    labelStyle: { fill: '#94a3b8', fontSize: 11 },
-  },
-]
+// Generate React Flow nodes from parsed tables.
+function createTableNodes(tables, currentNodes) {
+  return tables.map((table, index) => {
+    const existingNode = currentNodes.find(
+      (node) => node.id === table.id
+    )
 
-function CanvasContent() {
-  const { fitView, setNodes } = useReactFlow()
+    const tableColor = table.color || '#64748b'
 
+    return {
+      id: table.id,
+
+      // Preserve existing positions when the schema changes.
+      position: existingNode?.position || {
+        x: 80 + (index % 3) * 320,
+        y: 80 + Math.floor(index / 3) * 260,
+      },
+
+      data: {
+        label: (
+          <div
+            className="w-60 overflow-hidden rounded-lg bg-[#111827] text-left shadow-xl"
+            style={{ border: `1px solid ${tableColor}` }}
+          >
+            {/* Table header */}
+            <div
+              className="border-b px-3 py-2 font-semibold"
+              style={{
+                borderColor: tableColor,
+                color: tableColor,
+                backgroundColor: '#1e293b',
+              }}
+            >
+              <span className="mr-2">◈</span>
+              {table.name}
+            </div>
+
+            {/* Table columns */}
+            <div className="space-y-0.5 p-2">
+              {table.columns.map((column) => (
+                <div
+                  key={column.id}
+                  className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs hover:bg-slate-800"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {column.pk && (
+                      <span title="Primary Key" className="text-amber-400">
+                        🔑
+                      </span>
+                    )}
+
+                    {column.unique && !column.pk && (
+                      <span title="Unique" className="text-purple-400">
+                        ◆
+                      </span>
+                    )}
+
+                    {column.ref && (
+                      <span title="Foreign Key" className="text-blue-400">
+                        🔗
+                      </span>
+                    )}
+
+                    <span className="truncate text-slate-200">
+                      {column.name}
+                    </span>
+                  </div>
+
+                  <span className="shrink-0 text-slate-500">
+                    {column.type}
+                  </span>
+                </div>
+              ))}
+
+              {table.columns.length === 0 && (
+                <p className="px-2 py-2 text-xs text-slate-500">
+                  No columns
+                </p>
+              )}
+            </div>
+          </div>
+        ),
+      },
+
+      style: {
+        background: 'transparent',
+        border: 'none',
+        padding: 0,
+        width: 240,
+      },
+    }
+  })
+}
+
+// Generate React Flow edges from parsed relationships.
+function createRelationshipEdges(relationships, tables) {
+  return relationships.map((relationship) => {
+    const sourceTable = tables.find(
+      (table) => table.id === relationship.sourceTable
+    )
+
+    const edgeColor = sourceTable?.color || '#3b82f6'
+
+    return {
+      id: relationship.id,
+      source: relationship.sourceTable,
+      target: relationship.targetTable,
+
+      animated: true,
+
+      label:
+        cardinalityLabels[relationship.cardinality] ||
+        relationship.cardinality ||
+        '',
+
+      style: {
+        stroke: edgeColor,
+        strokeWidth: 2,
+      },
+
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: edgeColor,
+      },
+
+      labelStyle: {
+        fill: '#cbd5e1',
+        fontSize: 11,
+      },
+
+      labelBgStyle: {
+        fill: '#111827',
+        fillOpacity: 0.9,
+      },
+    }
+  })
+}
+
+function CanvasContent({ schema, error }) {
+  const {
+    fitView,
+    setViewport,
+  } = useReactFlow()
+
+  const [nodes, setNodes, onNodesChange] = useNodesState([])
+  const [edges, setEdges, onEdgesChange] = useEdgesState([])
+
+  // Update the diagram whenever a valid schema arrives.
+  useEffect(() => {
+    if (!schema?.success) return
+
+    setNodes((currentNodes) =>
+      createTableNodes(schema.tables, currentNodes)
+    )
+
+    setEdges(
+      createRelationshipEdges(
+        schema.relationships,
+        schema.tables
+      )
+    )
+  }, [schema, setNodes, setEdges])
+
+  // Automatically arrange table nodes.
   const autoLayout = useCallback(() => {
-    setNodes((nodes) =>
-      nodes.map((node, index) => ({
+    setNodes((currentNodes) =>
+      currentNodes.map((node, index) => ({
         ...node,
         position: {
-          x: 80 + (index % 2) * 350,
-          y: 80 + Math.floor(index / 2) * 280,
+          x: 80 + (index % 3) * 320,
+          y: 80 + Math.floor(index / 3) * 280,
         },
       }))
     )
+
     setTimeout(() => fitView({ padding: 0.2 }), 50)
   }, [setNodes, fitView])
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0b1120]">
+
+      {/* Canvas toolbar */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-3">
         <span className="text-sm font-medium text-slate-300">
           ERD Canvas
@@ -130,10 +230,24 @@ function CanvasContent() {
         </div>
       </div>
 
+      {/* Parser error */}
+      {error && (
+        <div className="shrink-0 border-b border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+          <strong>Line {error.line || '?'}:</strong>{' '}
+          {error.message}
+          <p className="mt-1 text-red-300/70">
+            Showing the last valid diagram.
+          </p>
+        </div>
+      )}
+
+      {/* React Flow */}
       <div className="min-h-0 flex-1">
         <ReactFlow
-          defaultNodes={initialNodes}
-          defaultEdges={initialEdges}
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
           fitView
           fitViewOptions={{ padding: 0.2 }}
           nodesDraggable
@@ -142,9 +256,11 @@ function CanvasContent() {
           proOptions={{ hideAttribution: true }}
         >
           <Background color="#334155" gap={22} size={1} />
+
           <Controls
             className="!overflow-hidden !rounded-lg !border-slate-700 !bg-slate-800"
           />
+
           <MiniMap
             nodeColor="#3b82f6"
             maskColor="rgba(2, 6, 23, 0.7)"
@@ -156,10 +272,13 @@ function CanvasContent() {
   )
 }
 
-export default function ErdCanvas() {
+export default function ErdCanvas({ schema, error }) {
   return (
     <ReactFlowProvider>
-      <CanvasContent />
+      <CanvasContent
+        schema={schema}
+        error={error}
+      />
     </ReactFlowProvider>
   )
 }

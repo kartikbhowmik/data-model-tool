@@ -25,7 +25,7 @@ import {
   completionStatus,
 } from '@codemirror/autocomplete'
 
-export default function CodeEditor() {
+export default function CodeEditor({ onSchemaChange = () => {}, onRun = () => {} }) {
   const projects = useProjectStore((state) => state.projects)
   const activeProjectId = useProjectStore((state) => state.activeProjectId)
   const updateDslCode = useProjectStore((state) => state.updateDslCode)
@@ -39,7 +39,7 @@ export default function CodeEditor() {
   useEffect(() => {
     setCode(activeProject?.dslCode || '')
   }, [activeProject?.id])
-
+/* 
   const handleChange = (value) => {
     setCode(value)
 
@@ -47,20 +47,50 @@ export default function CodeEditor() {
       updateDslCode(activeProject.id, value)
     }
   }
+*/
+    
+  const handleChange = (value) => {
+  setCode(value)
 
-  const handleReset = () => {
+  if (activeProject) {
+    updateDslCode(activeProject.id, value)
+  }
+
+  onSchemaChange(value)
+  }
+
+ /* const handleReset = () => {
     if (!activeProject) return
 
     setCode(activeProject.dslCode)
   }
+*/
 
+  const handleReset = () => {
+  if (!activeProject) return
+
+  const resetCode = activeProject.dslCode
+
+  setCode(resetCode)
+  onSchemaChange(resetCode)
+}
+ /* 
   const handleRun = () => {
     if (!activeProject) return
 
     updateDslCode(activeProject.id, code)
     console.log('Running schema:', code)
   }
+*/
 
+  const handleRun = () => {
+  if (!activeProject) return
+
+  updateDslCode(activeProject.id, code)
+  onRun(code)
+  }
+
+  
   const smartEnter = Prec.highest(
   keymap.of([
     {
@@ -141,7 +171,7 @@ export default function CodeEditor() {
     maxRenderedOptions: 12,
   }),
 ]
-
+/*
   const handleFormat = () => {
   if (!activeProject) return
 
@@ -149,8 +179,16 @@ export default function CodeEditor() {
 
   setCode(formatted)
   updateDslCode(activeProject.id, formatted)
-}
+} */
+const handleFormat = () => {
+  if (!activeProject) return
 
+  const formatted = formatDslCode(code)
+
+  setCode(formatted)
+  updateDslCode(activeProject.id, formatted)
+  onSchemaChange(formatted)
+}
   return (
     <div className="flex h-full flex-col bg-[#0b1120]">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-4">
@@ -217,3 +255,4 @@ export default function CodeEditor() {
     </div>
   )
 }
+

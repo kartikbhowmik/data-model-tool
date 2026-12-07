@@ -1,5 +1,4 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import Sidebar from './components/Sidebar'
 import Toolbar from './components/Toolbar'
@@ -9,6 +8,8 @@ import ErdCanvas from './components/ErdCanvas'
 import MobileNavigation from './components/MobileNavigation'
 
 import { useProjectStore } from './store/useProjectStore'
+
+import { parseDSL } from './utils/parser'
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('code')
@@ -23,6 +24,37 @@ export default function App() {
   const activeProject =
     projects.find((project) => project.id === activeProjectId) ||
     projects[0]
+
+  // Store the last valid schema for the ERD canvas.
+const [schema, setSchema] = useState(() =>
+  parseDSL(activeProject?.dslCode || '')
+)
+
+const [parseError, setParseError] = useState(null)
+
+// Parse the current project when switching projects.
+useEffect(() => {
+  const result = parseDSL(activeProject?.dslCode || '')
+
+  if (result.success) {
+    setSchema(result)
+    setParseError(null)
+  } else {
+    setParseError(result.error)
+  }
+}, [activeProject?.id])
+
+// Parse whenever the editor content changes.
+const handleSchemaChange = (code) => {
+  const result = parseDSL(code)
+
+  if (result.success) {
+    setSchema(result)
+    setParseError(null)
+  } else {
+    setParseError(result.error)
+  }
+}
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#0b1120] text-slate-200">
@@ -68,7 +100,10 @@ export default function App() {
 
           <div className="min-h-0 flex-1">
             {editorMode === 'code'
-              ? <CodeEditor />
+              ? <CodeEditor
+  onSchemaChange={handleSchemaChange}
+  onRun={handleSchemaChange}
+/>
               : <DocsEditor />
             }
           </div>
@@ -76,7 +111,10 @@ export default function App() {
 
         {/* Desktop Canvas */}
         <main className="hidden min-w-0 flex-1 lg:block">
-          <ErdCanvas />
+          <ErdCanvas
+  schema={schema}
+  error={parseError}
+/>
         </main>
 
         {/* Mobile Projects */}
@@ -89,14 +127,20 @@ export default function App() {
         {/* Mobile Code */}
         {activeTab === 'code' && (
           <main className="min-h-0 flex-1 lg:hidden overflow-hidden">
-            <CodeEditor />
+            <CodeEditor
+  onSchemaChange={handleSchemaChange}
+  onRun={handleSchemaChange}
+/>
           </main>
         )}
 
         {/* Mobile Canvas */}
         {activeTab === 'canvas' && (
           <main className="min-h-0 flex-1 lg:hidden">
-            <ErdCanvas />
+            <ErdCanvas
+  schema={schema}
+  error={parseError}
+/>
           </main>
         )}
 
