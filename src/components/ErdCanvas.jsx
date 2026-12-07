@@ -6,6 +6,8 @@ import {
   Controls,
   MiniMap,
   MarkerType,
+  Handle,
+  Position,
   useReactFlow,
   useNodesState,
   useEdgesState,
@@ -16,7 +18,7 @@ import '@xyflow/react/dist/style.css'
 import { useCallback, useEffect } from 'react'
 import { Maximize, WandSparkles } from 'lucide-react'
 
-// Convert parser cardinality into a readable edge label.
+// Relationship labels
 const cardinalityLabels = {
   'one-to-many': '1 : N',
   'many-to-one': 'N : 1',
@@ -24,101 +26,145 @@ const cardinalityLabels = {
   'many-to-many': 'N : M',
 }
 
-// Generate React Flow nodes from parsed tables.
+// Custom table node
+function TableNode({ data }) {
+  const tableColor = data.color || '#64748b'
+
+  return (
+    <div
+      className="w-60 overflow-hidden rounded-lg bg-[#111827] text-left shadow-xl"
+      style={{
+        border: `1px solid ${tableColor}`,
+      }}
+    >
+      {/* Table header */}
+      <div
+        className="border-b px-3 py-2 font-semibold"
+        style={{
+          borderColor: tableColor,
+          color: tableColor,
+          backgroundColor: '#1e293b',
+        }}
+      >
+        <span className="mr-2">◈</span>
+        {data.name}
+      </div>
+
+      {/* Columns */}
+      <div className="py-1">
+        {data.columns.map((column) => (
+          <div
+            key={column.id}
+            className="relative flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-800"
+          >
+            {/* Left handle: relationship target */}
+            <Handle
+              type="target"
+              position={Position.Left}
+              id={`${column.id}-target`}
+              style={{
+                background: tableColor,
+                width: 9,
+                height: 9,
+                left: -5,
+                top: '50%',
+                border: '2px solid #0b1120',
+              }}
+            />
+
+            {/* Column name and key indicators */}
+            <div className="flex min-w-0 items-center gap-1.5">
+              {column.pk && (
+                <span title="Primary Key" className="text-amber-400">
+                  🔑
+                </span>
+              )}
+
+              {column.unique && !column.pk && (
+                <span title="Unique" className="text-purple-400">
+                  ◆
+                </span>
+              )}
+
+              {column.ref && (
+                <span title="Foreign Key" className="text-blue-400">
+                  🔗
+                </span>
+              )}
+
+              <span className="truncate text-slate-200">
+                {column.name}
+              </span>
+            </div>
+
+            {/* Column type */}
+            <span className="shrink-0 text-slate-500">
+              {column.type}
+            </span>
+
+            {/* Right handle: relationship source */}
+            <Handle
+              type="source"
+              position={Position.Right}
+              id={`${column.id}-source`}
+              style={{
+                background: tableColor,
+                width: 9,
+                height: 9,
+                right: -5,
+                top: '50%',
+                border: '2px solid #0b1120',
+              }}
+            />
+          </div>
+        ))}
+
+        {data.columns.length === 0 && (
+          <p className="px-3 py-3 text-xs text-slate-500">
+            No columns
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Keep nodeTypes outside the component to avoid unnecessary recreation.
+const nodeTypes = {
+  table: TableNode,
+}
+
+// Generate table nodes
 function createTableNodes(tables, currentNodes) {
   return tables.map((table, index) => {
     const existingNode = currentNodes.find(
       (node) => node.id === table.id
     )
 
-    const tableColor = table.color || '#64748b'
-
     return {
       id: table.id,
+      type: 'table',
 
-      // Preserve existing positions when the schema changes.
       position: existingNode?.position || {
         x: 80 + (index % 3) * 320,
         y: 80 + Math.floor(index / 3) * 260,
       },
 
       data: {
-        label: (
-          <div
-            className="w-60 overflow-hidden rounded-lg bg-[#111827] text-left shadow-xl"
-            style={{ border: `1px solid ${tableColor}` }}
-          >
-            {/* Table header */}
-            <div
-              className="border-b px-3 py-2 font-semibold"
-              style={{
-                borderColor: tableColor,
-                color: tableColor,
-                backgroundColor: '#1e293b',
-              }}
-            >
-              <span className="mr-2">◈</span>
-              {table.name}
-            </div>
-
-            {/* Table columns */}
-            <div className="space-y-0.5 p-2">
-              {table.columns.map((column) => (
-                <div
-                  key={column.id}
-                  className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs hover:bg-slate-800"
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {column.pk && (
-                      <span title="Primary Key" className="text-amber-400">
-                        🔑
-                      </span>
-                    )}
-
-                    {column.unique && !column.pk && (
-                      <span title="Unique" className="text-purple-400">
-                        ◆
-                      </span>
-                    )}
-
-                    {column.ref && (
-                      <span title="Foreign Key" className="text-blue-400">
-                        🔗
-                      </span>
-                    )}
-
-                    <span className="truncate text-slate-200">
-                      {column.name}
-                    </span>
-                  </div>
-
-                  <span className="shrink-0 text-slate-500">
-                    {column.type}
-                  </span>
-                </div>
-              ))}
-
-              {table.columns.length === 0 && (
-                <p className="px-2 py-2 text-xs text-slate-500">
-                  No columns
-                </p>
-              )}
-            </div>
-          </div>
-        ),
+        name: table.name,
+        color: table.color,
+        icon: table.icon,
+        columns: table.columns,
       },
 
       style: {
-        background: 'transparent',
-        border: 'none',
-        padding: 0,
         width: 240,
       },
     }
   })
 }
 
-// Generate React Flow edges from parsed relationships.
+// Generate relationship edges
 function createRelationshipEdges(relationships, tables) {
   return relationships.map((relationship) => {
     const sourceTable = tables.find(
@@ -129,9 +175,15 @@ function createRelationshipEdges(relationships, tables) {
 
     return {
       id: relationship.id,
+
       source: relationship.sourceTable,
       target: relationship.targetTable,
 
+      // Connect to the exact columns.
+      sourceHandle: `${relationship.sourceColumnId}-source`,
+      targetHandle: `${relationship.targetColumnId}-target`,
+
+      type: 'smoothstep',
       animated: true,
 
       label:
@@ -163,15 +215,12 @@ function createRelationshipEdges(relationships, tables) {
 }
 
 function CanvasContent({ schema, error }) {
-  const {
-    fitView,
-    setViewport,
-  } = useReactFlow()
+  const { fitView } = useReactFlow()
 
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
 
-  // Update the diagram whenever a valid schema arrives.
+  // Update diagram when a valid schema arrives.
   useEffect(() => {
     if (!schema?.success) return
 
@@ -187,7 +236,7 @@ function CanvasContent({ schema, error }) {
     )
   }, [schema, setNodes, setEdges])
 
-  // Automatically arrange table nodes.
+  // Auto layout
   const autoLayout = useCallback(() => {
     setNodes((currentNodes) =>
       currentNodes.map((node, index) => ({
@@ -205,7 +254,7 @@ function CanvasContent({ schema, error }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0b1120]">
 
-      {/* Canvas toolbar */}
+      {/* Toolbar */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-3">
         <span className="text-sm font-medium text-slate-300">
           ERD Canvas
@@ -235,17 +284,19 @@ function CanvasContent({ schema, error }) {
         <div className="shrink-0 border-b border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
           <strong>Line {error.line || '?'}:</strong>{' '}
           {error.message}
+
           <p className="mt-1 text-red-300/70">
             Showing the last valid diagram.
           </p>
         </div>
       )}
 
-      {/* React Flow */}
+      {/* Diagram */}
       <div className="min-h-0 flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
+          nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           fitView
@@ -275,10 +326,7 @@ function CanvasContent({ schema, error }) {
 export default function ErdCanvas({ schema, error }) {
   return (
     <ReactFlowProvider>
-      <CanvasContent
-        schema={schema}
-        error={error}
-      />
+      <CanvasContent schema={schema} error={error} />
     </ReactFlowProvider>
   )
 }
