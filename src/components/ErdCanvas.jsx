@@ -18,6 +18,8 @@ import '@xyflow/react/dist/style.css'
 import { useCallback, useEffect } from 'react'
 import { Maximize, WandSparkles } from 'lucide-react'
 
+import { Icon } from '@iconify/react'
+
 // Relationship labels
 const cardinalityLabels = {
   'one-to-many': '1 : N',
@@ -46,8 +48,19 @@ function TableNode({ data }) {
           backgroundColor: '#1e293b',
         }}
       >
-        <span className="mr-2">◈</span>
-        {data.name}
+        <Icon
+  icon={
+    data.icon?.includes(':')
+      ? data.icon
+      : `lucide:${data.icon || 'database'}`
+  }
+  width="18"
+  height="18"
+  className="mr-2 inline-block"
+  style={{ verticalAlign: 'middle' }}
+/>
+
+{data.name}
       </div>
 
       {/* Columns */}
