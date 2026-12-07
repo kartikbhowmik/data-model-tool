@@ -1,4 +1,4 @@
-
+import dagre from '@dagrejs/dagre'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -236,20 +236,56 @@ function CanvasContent({ schema, error }) {
     )
   }, [schema, setNodes, setEdges])
 
-  // Auto layout
+  // autoLayout
   const autoLayout = useCallback(() => {
-    setNodes((currentNodes) =>
-      currentNodes.map((node, index) => ({
-        ...node,
-        position: {
-          x: 80 + (index % 3) * 320,
-          y: 80 + Math.floor(index / 3) * 280,
-        },
-      }))
+  const graph = new dagre.graphlib.Graph()
+
+  graph.setDefaultEdgeLabel(() => ({}))
+
+  graph.setGraph({
+    rankdir: 'LR',
+    nodesep: 80,
+    ranksep: 120,
+    marginx: 50,
+    marginy: 50,
+  })
+
+  nodes.forEach((node) => {
+    const height = Math.max(
+      100,
+      55 + (node.data.columns?.length || 0) * 37
     )
 
-    setTimeout(() => fitView({ padding: 0.2 }), 50)
-  }, [setNodes, fitView])
+    graph.setNode(node.id, {
+      width: 240,
+      height,
+    })
+  })
+
+  edges.forEach((edge) => {
+    graph.setEdge(edge.source, edge.target)
+  })
+
+  dagre.layout(graph)
+
+  const layoutedNodes = nodes.map((node) => {
+    const position = graph.node(node.id)
+
+    return {
+      ...node,
+      position: {
+        x: position.x - 120,
+        y: position.y - position.height / 2,
+      },
+    }
+  })
+
+  setNodes(layoutedNodes)
+
+  setTimeout(() => {
+    fitView({ padding: 0.2, duration: 500 })
+  }, 50)
+}, [nodes, edges, setNodes, fitView])
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0b1120]">
