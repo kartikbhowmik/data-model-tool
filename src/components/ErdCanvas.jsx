@@ -177,6 +177,7 @@ function createTableNodes(tables, currentNodes) {
   })
 }
 
+
 // Generate relationship edges
 function createRelationshipEdges(relationships, tables) {
   return relationships.map((relationship) => {
@@ -186,43 +187,52 @@ function createRelationshipEdges(relationships, tables) {
 
     const edgeColor = sourceTable?.color || '#3b82f6'
 
+    const cardinality =
+      cardinalityLabels[relationship.cardinality] ||
+      relationship.cardinality ||
+      ''
+
     return {
       id: relationship.id,
 
       source: relationship.sourceTable,
       target: relationship.targetTable,
 
-      // Connect to the exact columns.
+      // Connect to exact columns.
       sourceHandle: `${relationship.sourceColumnId}-source`,
       targetHandle: `${relationship.targetColumnId}-target`,
 
       type: 'smoothstep',
-      animated: true,
+      animated: false,
 
-      label:
-        cardinalityLabels[relationship.cardinality] ||
-        relationship.cardinality ||
-        '',
+      label: cardinality,
+      labelShowBg: true,
 
       style: {
         stroke: edgeColor,
-        strokeWidth: 2,
+        strokeWidth: 2.5,
       },
 
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: edgeColor,
+        width: 18,
+        height: 18,
       },
 
       labelStyle: {
-        fill: '#cbd5e1',
-        fontSize: 11,
+        fill: '#f8fafc',
+        fontSize: 12,
+        fontWeight: 700,
       },
 
       labelBgStyle: {
-        fill: '#111827',
-        fillOpacity: 0.9,
+        fill: '#0f172a',
+        fillOpacity: 0.95,
       },
+
+      labelBgPadding: [8, 5],
+      labelBgBorderRadius: 5,
     }
   })
 }
