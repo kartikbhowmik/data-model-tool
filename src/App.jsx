@@ -56,6 +56,18 @@ const handleSchemaChange = (code) => {
   }
 }
 
+  const handleDocsChange = useCallback(
+  (markdownDoc) => {
+    if (!activeProject) return
+
+    useProjectStore.getState().updateMarkdownDoc(
+      activeProject.id,
+      markdownDoc
+    )
+  },
+  [activeProject?.id]
+)
+
   const handleRelationshipCreate = useCallback(
   (connection, cardinality) => {
     if (!activeProject) return
@@ -161,7 +173,10 @@ const handleSchemaChange = (code) => {
   onSchemaChange={handleSchemaChange}
   onRun={handleSchemaChange}
 />
-              : <DocsEditor />
+              : <DocsEditor
+  value={activeProject?.markdownDoc || ''}
+  onChange={handleDocsChange}
+/>
             }
           </div>
         </section>
@@ -206,7 +221,10 @@ const handleSchemaChange = (code) => {
         {/* Mobile Docs */}
         {activeTab === 'docs' && (
           <main className="min-h-0 flex-1 lg:hidden">
-            <DocsEditor />
+            <DocsEditor
+  value={activeProject?.markdownDoc || ''}
+  onChange={handleDocsChange}
+/>
           </main>
         )}
 
