@@ -88,7 +88,7 @@ export default function App() {
 
         {/* Mobile Code */}
         {activeTab === 'code' && (
-          <main className="min-h-0 flex-1 lg:hidden">
+          <main className="min-h-0 flex-1 lg:hidden overflow-hidden">
             <CodeEditor />
           </main>
         )}

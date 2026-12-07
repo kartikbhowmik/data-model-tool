@@ -1,7 +1,29 @@
 
 import { useEffect, useState } from 'react'
 import { Code2, Play, RotateCcw } from 'lucide-react'
+import CodeMirror from '@uiw/react-codemirror'
+// import { autocompletion } from '@codemirror/autocomplete'
+/*import {
+  autocompletion,
+  completionStatus,
+} from '@codemirror/autocomplete'
+*/ 
+
 import { useProjectStore } from '../store/useProjectStore'
+import { dslLanguageExtension } from '../editor/dslLanguage'
+import { dslTheme } from '../editor/dslTheme'
+import { dslAutocomplete } from '../editor/dslAutocomplete'
+
+// import { keymap } from '@codemirror/view'
+import { WandSparkles } from 'lucide-react'
+import { formatDslCode } from '../editor/dslFormatter'
+
+import { EditorView, keymap } from '@codemirror/view'
+import { Prec } from '@codemirror/state'
+import {
+  autocompletion,
+  completionStatus,
+} from '@codemirror/autocomplete'
 
 export default function CodeEditor() {
   const projects = useProjectStore((state) => state.projects)
@@ -14,18 +36,15 @@ export default function CodeEditor() {
 
   const [code, setCode] = useState(activeProject?.dslCode || '')
 
-  // Update editor when switching projects
   useEffect(() => {
     setCode(activeProject?.dslCode || '')
-  }, [activeProject?.id, activeProject?.dslCode])
+  }, [activeProject?.id])
 
-  const handleCodeChange = (event) => {
-    const newCode = event.target.value
-
-    setCode(newCode)
+  const handleChange = (value) => {
+    setCode(value)
 
     if (activeProject) {
-      updateDslCode(activeProject.id, newCode)
+      updateDslCode(activeProject.id, value)
     }
   }
 
@@ -42,6 +61,96 @@ export default function CodeEditor() {
     console.log('Running schema:', code)
   }
 
+  const smartEnter = Prec.highest(
+  keymap.of([
+    {
+      key: 'Enter',
+      run(view) {
+        // Let autocomplete accept the highlighted suggestion.
+        if (completionStatus(view.state) === 'active') {
+          return false
+        }
+
+        const selection = view.state.selection.main
+        if (!selection.empty) return false
+
+        const position = selection.head
+        const line = view.state.doc.lineAt(position)
+        const before = line.text.slice(0, position - line.from)
+        const after = line.text.slice(position - line.from)
+
+        const indent = line.text.match(/^\s*/)?.[0] || ''
+
+        let insert
+        let cursorOffset
+
+        if (
+          before.trimEnd().endsWith('{') &&
+          after.trimStart().startsWith('}')
+        ) {
+          // Enter between {} creates an indented blank line
+          // and moves the closing brace to its own line.
+          insert = `\n${indent}  \n${indent}`
+          cursorOffset = 1 + indent.length + 2
+        } else {
+          const nextIndent = before.trimEnd().endsWith('{')
+            ? indent + '  '
+            : after.trimStart().startsWith('}') && indent.length >= 2
+              ? indent.slice(0, -2)
+              : indent
+
+          insert = `\n${nextIndent}`
+          cursorOffset = insert.length
+        }
+
+        view.dispatch({
+          changes: {
+            from: position,
+            to: position,
+            insert,
+          },
+          selection: {
+            anchor: position + cursorOffset,
+          },
+          userEvent: 'input',
+        })
+
+        return true
+      },
+    },
+  ]),
+)
+
+  /* const extensions = [
+    dslLanguageExtension,
+    ...dslTheme,
+    autocompletion({
+      override: [dslAutocomplete],
+      activateOnTyping: true,
+      maxRenderedOptions: 12,
+    }),
+  ] */
+
+  const extensions = [
+  dslLanguageExtension,
+  ...dslTheme,
+  smartEnter,
+  autocompletion({
+    override: [dslAutocomplete],
+    activateOnTyping: true,
+    maxRenderedOptions: 12,
+  }),
+]
+
+  const handleFormat = () => {
+  if (!activeProject) return
+
+  const formatted = formatDslCode(code)
+
+  setCode(formatted)
+  updateDslCode(activeProject.id, formatted)
+}
+
   return (
     <div className="flex h-full flex-col bg-[#0b1120]">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-4">
@@ -51,6 +160,14 @@ export default function CodeEditor() {
         </div>
 
         <div className="flex gap-2">
+          <button
+    onClick={handleFormat}
+    title="Format code"
+    className="rounded p-1.5 text-slate-500 hover:bg-slate-800 hover:text-white"
+  >
+    <WandSparkles size={15} />
+  </button>
+          
           <button
             onClick={handleReset}
             title="Reset code to saved project schema"
@@ -69,15 +186,32 @@ export default function CodeEditor() {
         </div>
       </div>
 
-      <textarea
-        value={code}
-        onChange={handleCodeChange}
-        spellCheck={false}
-        className="min-h-0 flex-1 resize-none bg-transparent p-4 font-mono text-[13px] leading-6 text-slate-300 outline-none selection:bg-blue-500/30"
-      />
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <CodeMirror
+          value={code}
+          height="100%"
+          minHeight="100%"
+          maxHeight="100%"
+          className="h-full"
+          theme="dark"
+          extensions={extensions}
+          onChange={handleChange}
+          basicSetup={{
+            lineNumbers: true,
+            foldGutter: true,
+            highlightActiveLine: true,
+            highlightActiveLineGutter: true,
+            bracketMatching: true,
+            closeBrackets: true,
+            autocompletion: true,
+            searchKeymap: true,
+            tabSize: 2,
+          }}
+        />
+      </div>
 
       <div className="flex h-8 shrink-0 items-center justify-between border-t border-slate-800 px-4 text-[11px] text-slate-500">
-        <span>DSL · Plain Text</span>
+        <span>DSL · CodeMirror 6</span>
         <span>UTF-8</span>
       </div>
     </div>
