@@ -36,9 +36,14 @@ export default function CodeEditor({ onSchemaChange = () => {}, onRun = () => {}
 
   const [code, setCode] = useState(activeProject?.dslCode || '')
 
-  useEffect(() => {
+ /* useEffect(() => {
     setCode(activeProject?.dslCode || '')
-  }, [activeProject?.id])
+  }, [activeProject?.id])*/
+
+  useEffect(() => {
+  setCode(activeProject?.dslCode || '')
+}, [activeProject?.id, activeProject?.dslCode])
+  
 /* 
   const handleChange = (value) => {
     setCode(value)

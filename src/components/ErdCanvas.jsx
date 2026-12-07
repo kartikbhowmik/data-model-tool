@@ -19,7 +19,9 @@ import {
 
 import '@xyflow/react/dist/style.css'
 
-import { useCallback, useEffect } from 'react'
+// import { useCallback, useEffect } from 'react'
+
+import { useCallback, useEffect, useState } from 'react'
 import { Maximize, WandSparkles } from 'lucide-react'
 
 import { Icon } from '@iconify/react'
@@ -79,14 +81,16 @@ function TableNode({ data }) {
               type="target"
               position={Position.Left}
               id={`${column.id}-target`}
-              style={{
-                background: tableColor,
-                width: 9,
-                height: 9,
-                left: -5,
-                top: '50%',
-                border: '2px solid #0b1120',
-              }}
+  style={{
+  background: 'transparent',
+  width: 32,
+  height: 32,
+  left: 16,
+  top: '50%',
+  borderRadius: '1%',
+  zIndex: 20,
+  cursor: 'crosshair',
+}}
             />
 
             {/* Column name and key indicators */}
@@ -124,14 +128,16 @@ function TableNode({ data }) {
               type="source"
               position={Position.Right}
               id={`${column.id}-source`}
-              style={{
-                background: tableColor,
-                width: 9,
-                height: 9,
-                right: -5,
-                top: '50%',
-                border: '2px solid #0b1120',
-              }}
+  style={{
+  background: 'transparent',
+  width: 32,
+  height: 32,
+  right: 16,
+  top: '50%',
+  borderRadius: '1%',
+  zIndex: 20,
+  cursor: 'crosshair',
+}}
             />
           </div>
         ))}
@@ -404,11 +410,46 @@ function createRelationshipEdges(relationships, tables) {
   })
 }
 
-function CanvasContent({ schema, error }) {
+function CanvasContent({ schema, error, onRelationshipCreate }) {
   const { fitView } = useReactFlow()
 
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
+
+  const [pendingConnection, setPendingConnection] = useState(null)
+
+const [selectedCardinality, setSelectedCardinality] = useState(
+  'one-to-many'
+)
+
+const handleConnect = useCallback((connection) => {
+  if (
+    !connection.source ||
+    !connection.target ||
+    !connection.sourceHandle ||
+    !connection.targetHandle
+  ) {
+    return
+  }
+
+  setPendingConnection(connection)
+  setSelectedCardinality('one-to-many')
+}, [])
+
+const confirmRelationship = () => {
+  if (!pendingConnection || !onRelationshipCreate) return
+
+  onRelationshipCreate(
+    pendingConnection,
+    selectedCardinality
+  )
+
+  setPendingConnection(null)
+}
+
+const cancelRelationship = () => {
+  setPendingConnection(null)
+}
 
   // Update diagram when a valid schema arrives.
   useEffect(() => {
@@ -518,7 +559,7 @@ function CanvasContent({ schema, error }) {
       )}
 
       {/* Diagram */}
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -526,6 +567,7 @@ function CanvasContent({ schema, error }) {
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onConnect={handleConnect}
           fitView
           fitViewOptions={{ padding: 0.2 }}
           nodesDraggable
@@ -545,15 +587,70 @@ function CanvasContent({ schema, error }) {
             className="!border-slate-700 !bg-slate-900"
           />
         </ReactFlow>
+{pendingConnection && (
+  <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div className="w-full max-w-sm rounded-xl border border-slate-700 bg-[#111827] p-5 shadow-2xl">
+      <h3 className="mb-2 text-base font-semibold text-white">
+        Create Relationship
+      </h3>
+
+      <p className="mb-4 text-xs text-slate-400">
+        Select the relationship cardinality.
+      </p>
+
+      <label className="mb-2 block text-sm text-slate-300">
+        Relationship type
+      </label>
+
+      <select
+        value={selectedCardinality}
+        onChange={(event) =>
+          setSelectedCardinality(event.target.value)
+        }
+        className="mb-5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500"
+      >
+        <option value="one-to-many">One to Many (1 : N)</option>
+        <option value="many-to-one">Many to One (N : 1)</option>
+        <option value="one-to-one">One to One (1 : 1)</option>
+        <option value="many-to-many">Many to Many (N : M)</option>
+      </select>
+
+      <div className="flex justify-end gap-2">
+        <button
+          onClick={cancelRelationship}
+          className="rounded-lg px-4 py-2 text-sm text-slate-400 hover:bg-slate-800"
+        >
+          Cancel
+        </button>
+
+        <button
+          onClick={confirmRelationship}
+          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+        >
+          Create
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+        
       </div>
     </div>
   )
 }
 
-export default function ErdCanvas({ schema, error }) {
+export default function ErdCanvas({
+  schema,
+  error,
+  onRelationshipCreate,
+}) {
   return (
     <ReactFlowProvider>
-      <CanvasContent schema={schema} error={error} />
+      <CanvasContent
+        schema={schema}
+        error={error}
+        onRelationshipCreate={onRelationshipCreate}
+      />
     </ReactFlowProvider>
   )
 }

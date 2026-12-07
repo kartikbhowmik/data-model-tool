@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 
 import Sidebar from './components/Sidebar'
 import Toolbar from './components/Toolbar'
@@ -55,6 +55,63 @@ const handleSchemaChange = (code) => {
     setParseError(result.error)
   }
 }
+
+  const handleRelationshipCreate = useCallback(
+  (connection, cardinality) => {
+    if (!activeProject) return
+
+    const operators = {
+      'one-to-many': '<',
+      'many-to-one': '>',
+      'one-to-one': '-',
+      'many-to-many': '<>',
+    }
+
+    const operator = operators[cardinality]
+
+    if (!operator) return
+
+    const sourceParts = connection.sourceHandle
+      ?.replace(/-(source|target)$/, '')
+      .split('.')
+
+    const targetParts = connection.targetHandle
+      ?.replace(/-(source|target)$/, '')
+      .split('.')
+
+    if (
+      !sourceParts ||
+      !targetParts ||
+      sourceParts.length !== 2 ||
+      targetParts.length !== 2
+    ) {
+      return
+    }
+
+    const relationshipLine =
+      `${sourceParts[0]}.${sourceParts[1]} ${operator} ` +
+      `${targetParts[0]}.${targetParts[1]}`
+
+    const currentCode = activeProject.dslCode.trimEnd()
+
+    const updatedCode = `${currentCode}\n${relationshipLine}`
+
+    const result = parseDSL(updatedCode)
+
+    if (!result.success) {
+      alert(result.error.message)
+      return
+    }
+
+    useProjectStore.getState().updateDslCode(
+      activeProject.id,
+      updatedCode
+    )
+
+    handleSchemaChange(updatedCode)
+  },
+  [activeProject, handleSchemaChange]
+)
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#0b1120] text-slate-200">
@@ -114,6 +171,7 @@ const handleSchemaChange = (code) => {
           <ErdCanvas
   schema={schema}
   error={parseError}
+            onRelationshipCreate={handleRelationshipCreate}
 />
         </main>
 
@@ -140,6 +198,7 @@ const handleSchemaChange = (code) => {
             <ErdCanvas
   schema={schema}
   error={parseError}
+              onRelationshipCreate={handleRelationshipCreate}
 />
           </main>
         )}
@@ -157,7 +216,7 @@ const handleSchemaChange = (code) => {
         activeTab={activeTab}
         onChange={setActiveTab}
       />
-
     </div>
+
   )
 }
