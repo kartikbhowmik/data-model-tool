@@ -1,27 +1,47 @@
 
+import { useEffect, useState } from 'react'
 import { Code2, Play, RotateCcw } from 'lucide-react'
-
-const initialCode = `Table users [icon: user, color: #3b82f6] {
-  id uuid [pk]
-  name varchar
-  email varchar [unique]
-  created_at timestamp
-}
-
-Table products [icon: box, color: #8b5cf6] {
-  id uuid [pk]
-  name varchar
-  price decimal
-}
-
-Table orders [icon: shopping-cart, color: #10b981] {
-  id uuid [pk]
-  user_id uuid [ref: > users.id]
-  total decimal
-  created_at timestamp
-}`
+import { useProjectStore } from '../store/useProjectStore'
 
 export default function CodeEditor() {
+  const projects = useProjectStore((state) => state.projects)
+  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const updateDslCode = useProjectStore((state) => state.updateDslCode)
+
+  const activeProject =
+    projects.find((project) => project.id === activeProjectId) ||
+    projects[0]
+
+  const [code, setCode] = useState(activeProject?.dslCode || '')
+
+  // Update editor when switching projects
+  useEffect(() => {
+    setCode(activeProject?.dslCode || '')
+  }, [activeProject?.id, activeProject?.dslCode])
+
+  const handleCodeChange = (event) => {
+    const newCode = event.target.value
+
+    setCode(newCode)
+
+    if (activeProject) {
+      updateDslCode(activeProject.id, newCode)
+    }
+  }
+
+  const handleReset = () => {
+    if (!activeProject) return
+
+    setCode(activeProject.dslCode)
+  }
+
+  const handleRun = () => {
+    if (!activeProject) return
+
+    updateDslCode(activeProject.id, code)
+    console.log('Running schema:', code)
+  }
+
   return (
     <div className="flex h-full flex-col bg-[#0b1120]">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-4">
@@ -32,12 +52,17 @@ export default function CodeEditor() {
 
         <div className="flex gap-2">
           <button
-            title="Reset code"
+            onClick={handleReset}
+            title="Reset code to saved project schema"
             className="rounded p-1.5 text-slate-500 hover:bg-slate-800 hover:text-white"
           >
             <RotateCcw size={15} />
           </button>
-          <button className="flex items-center gap-1 rounded-md bg-emerald-600/15 px-2 py-1 text-xs text-emerald-400 hover:bg-emerald-600/25">
+
+          <button
+            onClick={handleRun}
+            className="flex items-center gap-1 rounded-md bg-emerald-600/15 px-2 py-1 text-xs text-emerald-400 hover:bg-emerald-600/25"
+          >
             <Play size={13} />
             Run
           </button>
@@ -45,7 +70,8 @@ export default function CodeEditor() {
       </div>
 
       <textarea
-        defaultValue={initialCode}
+        value={code}
+        onChange={handleCodeChange}
         spellCheck={false}
         className="min-h-0 flex-1 resize-none bg-transparent p-4 font-mono text-[13px] leading-6 text-slate-300 outline-none selection:bg-blue-500/30"
       />
