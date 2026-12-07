@@ -1,4 +1,5 @@
 import dagre from '@dagrejs/dagre'
+
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -8,6 +9,9 @@ import {
   MarkerType,
   Handle,
   Position,
+  BaseEdge,
+  EdgeLabelRenderer,
+  getBezierPath,
   useReactFlow,
   useNodesState,
   useEdgesState,
@@ -142,10 +146,125 @@ function TableNode({ data }) {
   )
 }
 
+
+function RelationshipEdge({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  data,
+  style,
+  label,
+}) {
+  const [edgePath, labelX, labelY] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+  })
+
+  const color = style?.stroke || '#64748b'
+
+  function Cardinality({ type, x, y, reverse = false }) {
+    return (
+      <g
+        transform={`translate(${x}, ${y}) rotate(${reverse ? 180 : 0})`}
+        fill="none"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+      >
+        {type === 'one' ? (
+          <>
+            <path d="M 0 -6 L 0 6" />
+            <path d="M 4 -6 L 4 6" />
+          </>
+        ) : (
+          <>
+            <path d="M 0 0 L 12 -7" />
+            <path d="M 0 0 L 12 0" />
+            <path d="M 0 0 L 12 7" />
+          </>
+        )}
+      </g>
+    )
+  }
+
+  const markers = data?.markers || {
+    source: 'one',
+    target: 'many',
+  }
+
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={style}
+      />
+
+      <EdgeLabelRenderer>
+  <>
+    {[ 
+      { type: markers.source, x: sourceX, y: sourceY, reverse: true },
+      { type: markers.target, x: targetX, y: targetY, reverse: false },
+    ].map((marker, index) => (
+      <div
+        key={index}
+        className="nodrag nopan absolute"
+        style={{
+          transform: `translate(-50%, -50%) rotate(${marker.reverse ? 180 : 0}deg)`,
+          left: marker.x,
+          top: marker.y,
+          pointerEvents: 'none',
+        }}
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          {marker.type === 'one' ? (
+            <g stroke={color} strokeWidth="2" fill="none">
+              <path d="M 9 4 V 20 M 14 4 V 20" />
+            </g>
+          ) : (
+            <g stroke={color} strokeWidth="2" fill="none" strokeLinecap="round">
+              <path d="M 5 12 L 19 4 M 5 12 L 19 12 M 5 12 L 19 20" />
+            </g>
+          )}
+        </svg>
+      </div>
+    ))}
+  </>
+</EdgeLabelRenderer>
+
+      <EdgeLabelRenderer>
+        <div
+          className="nodrag nopan absolute rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-bold text-slate-100 shadow-lg"
+          style={{
+            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
+            pointerEvents: 'all',
+          }}
+        >
+          {label}
+        </div>
+      </EdgeLabelRenderer>
+    </>
+  )
+}
+
+
 // Keep nodeTypes outside the component to avoid unnecessary recreation.
 const nodeTypes = {
   table: TableNode,
 }
+
+const edgeTypes = {
+  relationship: RelationshipEdge,
+}
+
 
 // Generate table nodes
 function createTableNodes(tables, currentNodes) {
@@ -178,6 +297,50 @@ function createTableNodes(tables, currentNodes) {
 }
 
 
+function getCardinalityMarkers(cardinality) {
+  const markers = {
+    'one-to-many': {
+      source: 'one',
+      target: 'many',
+    },
+    'many-to-one': {
+      source: 'many',
+      target: 'one',
+    },
+    'one-to-one': {
+      source: 'one',
+      target: 'one',
+    },
+    'many-to-many': {
+      source: 'many',
+      target: 'many',
+    },
+  }
+
+  return markers[cardinality] || {
+    source: 'one',
+    target: 'many',
+  }
+}
+
+/*
+function getCrowFootMarker(markerType, color) {
+  const markerPaths = {
+    one: 'M 0 0 L 0 12',
+    many: 'M 0 0 L 10 6 M 0 12 L 10 6 M 0 6 L 10 6',
+  }
+
+  return {
+    type: MarkerType.Arrow,
+    color,
+    width: 16,
+    height: 16,
+    path: markerPaths[markerType],
+    strokeWidth: 2,
+  }
+} */
+
+
 // Generate relationship edges
 function createRelationshipEdges(relationships, tables) {
   return relationships.map((relationship) => {
@@ -202,7 +365,11 @@ function createRelationshipEdges(relationships, tables) {
       sourceHandle: `${relationship.sourceColumnId}-source`,
       targetHandle: `${relationship.targetColumnId}-target`,
 
-      type: 'smoothstep',
+      data: {
+  markers: getCardinalityMarkers(relationship.cardinality),
+},
+
+      type: 'relationship',
       animated: false,
 
       label: cardinality,
@@ -356,6 +523,7 @@ function CanvasContent({ schema, error }) {
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           fitView
