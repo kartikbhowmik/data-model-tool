@@ -18,6 +18,8 @@ import {
   validateImportData,
 } from './utils/export'
 
+import { downloadPostgresSQL } from './utils/postgresExport'
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('code')
   const [editorMode, setEditorMode] = useState('code')
@@ -265,6 +267,12 @@ const handleSchemaChange = (code) => {
   onExportWorkspace={() =>
     exportWorkspace(projects, activeProjectId)
   }
+    onExportPostgres={() =>
+  downloadPostgresSQL(
+    activeProject.dslCode,
+    activeProject.name
+  )
+    }
     onImport={() => fileInputRef.current?.click()}
     onRestoreWorkspace={() =>
   restoreFileInputRef.current?.click()

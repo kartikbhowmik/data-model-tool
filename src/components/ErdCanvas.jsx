@@ -1,3 +1,5 @@
+import { generateJunctionTables } from '../utils/generateJunctionTables'
+
 import dagre from '@dagrejs/dagre'
 
 import {
@@ -26,6 +28,7 @@ import { Maximize, WandSparkles } from 'lucide-react'
 
 import { Icon } from '@iconify/react'
 
+
 // Relationship labels
 const cardinalityLabels = {
   'one-to-many': '1 : N',
@@ -35,11 +38,19 @@ const cardinalityLabels = {
 }
 
 // Custom table node
+
 function TableNode({ data }) {
-  const tableColor = data.color || '#64748b'
+  const tableColor = data.isJunctionTable
+    ? '#16a34a'
+    : data.color || '#64748b'
 
   return (
     <div
+      title={
+        data.isJunctionTable
+          ? 'Auto-generated junction table from a many-to-many relationship'
+          : data.name
+      }
       className="w-60 overflow-hidden rounded-lg bg-[#111827] text-left shadow-xl"
       style={{
         border: `1px solid ${tableColor}`,
@@ -54,19 +65,28 @@ function TableNode({ data }) {
           backgroundColor: '#1e293b',
         }}
       >
-        <Icon
-  icon={
-    data.icon?.includes(':')
-      ? data.icon
-      : `lucide:${data.icon || 'database'}`
-  }
-  width="18"
-  height="18"
-  className="mr-2 inline-block"
-  style={{ verticalAlign: 'middle' }}
-/>
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate">
+            <Icon
+              icon={
+                data.icon?.includes(':')
+                  ? data.icon
+                  : `lucide:${data.icon || 'database'}`
+              }
+              width="18"
+              height="18"
+              className="mr-2 inline-block"
+              style={{ verticalAlign: 'middle' }}
+            />
+            {data.name}
+          </span>
 
-{data.name}
+          {data.isJunctionTable && (
+            <span className="shrink-0 rounded bg-green-500/15 px-1.5 py-0.5 text-[9px] font-bold text-green-400">
+              AUTO
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Columns */}
@@ -76,40 +96,49 @@ function TableNode({ data }) {
             key={column.id}
             className="relative flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-800"
           >
-            {/* Left handle: relationship target */}
+            {/* Left handle */}
             <Handle
               type="target"
               position={Position.Left}
               id={`${column.id}-target`}
-  style={{
-  background: 'transparent',
-  width: 32,
-  height: 32,
-  left: 16,
-  top: '50%',
-  borderRadius: '1%',
-  zIndex: 20,
-  cursor: 'crosshair',
-}}
+              style={{
+                background: 'transparent',
+                width: 32,
+                height: 32,
+                left: 16,
+                top: '50%',
+                borderRadius: '1%',
+                zIndex: 20,
+                cursor: 'crosshair',
+              }}
             />
 
             {/* Column name and key indicators */}
             <div className="flex min-w-0 items-center gap-1.5">
               {column.pk && (
-                <span title="Primary Key" className="text-amber-400">
-                  🔑
+                <span
+                  title="Primary Key"
+                  className="rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-bold text-amber-400"
+                >
+                  PK
                 </span>
               )}
 
               {column.unique && !column.pk && (
-                <span title="Unique" className="text-purple-400">
+                <span
+                  title="Unique"
+                  className="text-purple-400"
+                >
                   ◆
                 </span>
               )}
 
               {column.ref && (
-                <span title="Foreign Key" className="text-blue-400">
-                  🔗
+                <span
+                  title={`Foreign Key: ${column.ref}`}
+                  className="rounded bg-blue-500/15 px-1 py-0.5 text-[9px] font-bold text-blue-400"
+                >
+                  FK
                 </span>
               )}
 
@@ -123,21 +152,21 @@ function TableNode({ data }) {
               {column.type}
             </span>
 
-            {/* Right handle: relationship source */}
+            {/* Right handle */}
             <Handle
               type="source"
               position={Position.Right}
               id={`${column.id}-source`}
-  style={{
-  background: 'transparent',
-  width: 32,
-  height: 32,
-  right: 16,
-  top: '50%',
-  borderRadius: '1%',
-  zIndex: 20,
-  cursor: 'crosshair',
-}}
+              style={{
+                background: 'transparent',
+                width: 32,
+                height: 32,
+                right: 16,
+                top: '50%',
+                borderRadius: '1%',
+                zIndex: 20,
+                cursor: 'crosshair',
+              }}
             />
           </div>
         ))}
@@ -151,6 +180,7 @@ function TableNode({ data }) {
     </div>
   )
 }
+
 
 
 function RelationshipEdge({
@@ -293,6 +323,7 @@ function createTableNodes(tables, currentNodes) {
         color: table.color,
         icon: table.icon,
         columns: table.columns,
+        isJunctionTable: table.isJunctionTable || false,
       },
 
       style: {
@@ -301,6 +332,7 @@ function createTableNodes(tables, currentNodes) {
     }
   })
 }
+
 
 
 function getCardinalityMarkers(cardinality) {
@@ -452,20 +484,40 @@ const cancelRelationship = () => {
 }
 
   // Update diagram when a valid schema arrives.
-  useEffect(() => {
-    if (!schema?.success) return
+useEffect(() => {
+  if (!schema?.success) return
 
-    setNodes((currentNodes) =>
-      createTableNodes(schema.tables, currentNodes)
-    )
+  const junctionTables = generateJunctionTables(
+    schema.relationships,
+    schema.tables
+  )
 
-    setEdges(
-      createRelationshipEdges(
-        schema.relationships,
-        schema.tables
-      )
+  const allTables = [
+    ...schema.tables,
+    ...junctionTables,
+  ]
+
+  const allRelationships = [
+    ...schema.relationships.filter(
+      (relationship) => relationship.operator !== '<>'
+    ),
+    ...junctionTables.flatMap(
+      (table) => table.relationships
+    ),
+  ]
+
+  setNodes((currentNodes) =>
+    createTableNodes(allTables, currentNodes)
+  )
+
+  setEdges(
+    createRelationshipEdges(
+      allRelationships,
+      allTables
     )
-  }, [schema, setNodes, setEdges])
+  )
+}, [schema, setNodes, setEdges])
+
 
   // autoLayout
   const autoLayout = useCallback(() => {

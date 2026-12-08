@@ -15,6 +15,7 @@ export default function Toolbar({
   projectName,
   onExport,
   onExportWorkspace,
+  onExportPostgres,
   onImport,
   onRestoreWorkspace,
 }) {
@@ -93,6 +94,16 @@ export default function Toolbar({
       >
         Export Active Project
       </button>
+
+      <button
+  onClick={() => {
+    onExportPostgres?.()
+    setExportOpen(false)
+  }}
+  className="block w-full px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
+>
+  Export PostgreSQL SQL
+</button>
 
       <button
         onClick={() => {
