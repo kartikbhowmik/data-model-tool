@@ -132,6 +132,21 @@ export const useProjectStore = create(
         return project.id
       },
 
+      // import projects 
+      importProjects: (newProjects) => {
+  set((state) => ({
+    projects: [...state.projects, ...newProjects],
+    activeProjectId: newProjects[0]?.id || state.activeProjectId,
+  }))
+},
+
+      restoreWorkspace: (projects, activeProjectId) => {
+  set({
+    projects,
+    activeProjectId,
+  })
+},
+
       // Switch project
       setActiveProject: (id) => {
         set({ activeProjectId: id })

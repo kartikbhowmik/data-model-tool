@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 
 import Sidebar from './components/Sidebar'
 import Toolbar from './components/Toolbar'
@@ -11,10 +11,124 @@ import { useProjectStore } from './store/useProjectStore'
 
 import { parseDSL } from './utils/parser'
 
+import {
+  exportActiveProject,
+  exportWorkspace,
+  readJSONFile,
+  validateImportData,
+} from './utils/export'
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('code')
   const [editorMode, setEditorMode] = useState('code')
 
+const fileInputRef = useRef(null)
+  const restoreFileInputRef = useRef(null)
+
+const importProjects = useProjectStore(
+  (state) => state.importProjects
+)
+
+  const restoreWorkspace = useProjectStore(
+  (state) => state.restoreWorkspace
+)
+
+const handleImport = async (event) => {
+  const file = event.target.files?.[0]
+
+  if (!file) return
+
+  try {
+    const data = await readJSONFile(file)
+    const type = validateImportData(data)
+
+    if (type === 'project') {
+      const project = {
+        ...data.project,
+        id: crypto.randomUUID(),
+        updatedAt: new Date().toISOString(),
+        nodePositions: data.project.nodePositions || {},
+        viewport: data.project.viewport || {
+          x: 0,
+          y: 0,
+          zoom: 1,
+        },
+        markdownDoc: data.project.markdownDoc || '',
+      }
+
+      importProjects([project])
+
+      alert('Project imported successfully!')
+    } else {
+      const projects = data.projects.map((project) => ({
+        ...project,
+        id: crypto.randomUUID(),
+        updatedAt: new Date().toISOString(),
+        nodePositions: project.nodePositions || {},
+        viewport: project.viewport || {
+          x: 0,
+          y: 0,
+          zoom: 1,
+        },
+        markdownDoc: project.markdownDoc || '',
+      }))
+
+      importProjects(projects)
+
+      alert('Workspace projects imported successfully!')
+    }
+  } catch (error) {
+    alert(error.message || 'Import failed.')
+  }
+
+  event.target.value = ''
+}
+
+  
+const handleRestoreWorkspace = async (event) => {
+  const file = event.target.files?.[0]
+
+  if (!file) return
+
+  try {
+    const data = await readJSONFile(file)
+    const type = validateImportData(data)
+
+    if (type !== 'workspace') {
+      throw new Error(
+        'Please select a valid workspace backup file.'
+      )
+    }
+
+    const confirmed = window.confirm(
+      'This will replace your entire current workspace. All existing projects will be replaced. Continue?'
+    )
+
+    if (!confirmed) return
+
+    const projects = data.projects.map((project) => ({
+      ...project,
+      updatedAt: project.updatedAt || new Date().toISOString(),
+      nodePositions: project.nodePositions || {},
+      viewport: project.viewport || {
+        x: 0,
+        y: 0,
+        zoom: 1,
+      },
+      markdownDoc: project.markdownDoc || '',
+    }))
+
+    restoreWorkspace(projects, data.activeProjectId)
+
+    alert('Workspace restored successfully!')
+  } catch (error) {
+    alert(error.message || 'Workspace restoration failed.')
+  }
+
+  event.target.value = ''
+}
+
+  
   const projects = useProjectStore((state) => state.projects)
 
   const activeProjectId = useProjectStore(
@@ -128,10 +242,34 @@ const handleSchemaChange = (code) => {
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#0b1120] text-slate-200">
 
-      <Toolbar
-        projectName={activeProject?.name}
-        onMenuClick={() => setActiveTab('projects')}
-      />
+      <input
+  ref={fileInputRef}
+  type="file"
+  accept=".json,application/json"
+  className="hidden"
+  onChange={handleImport}
+/>
+
+      <input
+  ref={restoreFileInputRef}
+  type="file"
+  accept=".json,application/json"
+  className="hidden"
+  onChange={handleRestoreWorkspace}
+/>
+
+  <Toolbar
+  projectName={activeProject?.name}
+  onMenuClick={() => setActiveTab('projects')}
+  onExport={() => exportActiveProject(activeProject)}
+  onExportWorkspace={() =>
+    exportWorkspace(projects, activeProjectId)
+  }
+    onImport={() => fileInputRef.current?.click()}
+    onRestoreWorkspace={() =>
+  restoreFileInputRef.current?.click()
+    }
+/>
 
       <div className="flex min-h-0 flex-1">
 
