@@ -17,17 +17,21 @@ import {
   useReactFlow,
   useNodesState,
   useEdgesState,
+  getNodesBounds,
 } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
 
 // import { useCallback, useEffect } from 'react'
 
-import { useCallback, useEffect, useState } from 'react'
-import { Maximize, WandSparkles } from 'lucide-react'
+// import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
+import { Maximize, WandSparkles, Download } from 'lucide-react'
 
 import { Icon } from '@iconify/react'
 
+
+import { toCanvas } from 'html-to-image'
 
 // Relationship labels
 const cardinalityLabels = {
@@ -443,8 +447,65 @@ function createRelationshipEdges(relationships, tables) {
 }
 
 function CanvasContent({ schema, error, onRelationshipCreate }) {
-  const { fitView } = useReactFlow()
+  const { fitView, getNodes } = useReactFlow()
 
+  const canvasRef = useRef(null)
+
+const exportPNG = async () => {
+  try {
+    const nodes = getNodes()
+
+    if (!nodes.length) {
+      alert('No diagram available to export.')
+      return
+    }
+
+    const flowElement = canvasRef.current?.querySelector(
+      '.react-flow__viewport'
+    )
+
+    if (!flowElement) {
+      throw new Error('ERD viewport not found.')
+    }
+
+    const bounds = getNodesBounds(nodes)
+
+    const padding = 100
+
+    const width = Math.ceil(bounds.width + padding * 2)
+    const height = Math.ceil(bounds.height + padding * 2)
+
+    const canvas = await toCanvas(flowElement, {
+      width,
+      height,
+      pixelRatio: 2,
+      backgroundColor: '#0b1120',
+      cacheBust: true,
+
+      style: {
+        width: `${width}px`,
+        height: `${height}px`,
+        transform: `translate(${padding - bounds.x}px, ${padding - bounds.y}px) scale(1)`,
+        transformOrigin: 'top left',
+      },
+    })
+
+    if (!canvas.width || !canvas.height) {
+      throw new Error('Failed to generate PNG.')
+    }
+
+    const dataUrl = canvas.toDataURL('image/png')
+
+    const link = document.createElement('a')
+    link.download = 'erd-diagram.png'
+    link.href = dataUrl
+    link.click()
+
+  } catch (error) {
+    console.error('PNG export failed:', error)
+    alert(`PNG export failed: ${error.message}`)
+  }
+}
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
 
@@ -589,6 +650,14 @@ useEffect(() => {
           </button>
 
           <button
+  onClick={exportPNG}
+  className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+>
+  <Download size={14} />
+  Export PNG
+</button>
+
+          <button
             onClick={() => fitView({ padding: 0.2 })}
             className="rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
             title="Fit View"
@@ -611,7 +680,10 @@ useEffect(() => {
       )}
 
       {/* Diagram */}
-      <div className="relative min-h-0 flex-1">
+      <div
+  ref={canvasRef}
+  className="relative min-h-0 flex-1"
+>
         <ReactFlow
           nodes={nodes}
           edges={edges}
