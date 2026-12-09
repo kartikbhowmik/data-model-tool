@@ -20,12 +20,15 @@ import {
 
 import { downloadPostgresSQL } from './utils/postgresExport'
 
+import { convertSQLToDSL } from './utils/sqlImport'
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('code')
   const [editorMode, setEditorMode] = useState('code')
 
 const fileInputRef = useRef(null)
   const restoreFileInputRef = useRef(null)
+  const sqlFileInputRef = useRef(null)
 
 const importProjects = useProjectStore(
   (state) => state.importProjects
@@ -85,6 +88,54 @@ const handleImport = async (event) => {
 
   event.target.value = ''
 }
+
+  
+const handleSQLImport = async (event) => {
+  const file = event.target.files?.[0]
+
+  if (!file) return
+
+  try {
+    if (!activeProject) {
+      throw new Error('No active project found.')
+    }
+
+    const sql = await file.text()
+
+    const convertedDSL = convertSQLToDSL(sql)
+
+    const result = parseDSL(convertedDSL)
+
+    if (!result.success) {
+      throw new Error(
+        `Generated DSL is invalid: ${result.error.message}`
+      )
+    }
+
+    const confirmed = window.confirm(
+      `Import SQL into "${activeProject.name}"? This will replace its current database schema.`
+    )
+
+    if (!confirmed) return
+
+    useProjectStore.getState().updateDslCode(
+      activeProject.id,
+      convertedDSL
+    )
+
+    setSchema(result)
+    setParseError(null)
+    setActiveTab('canvas')
+
+    alert('SQL imported successfully!')
+  } catch (error) {
+    alert(error.message || 'SQL import failed.')
+  }
+
+  event.target.value = ''
+}
+
+  
 
   
 const handleRestoreWorkspace = async (event) => {
@@ -253,6 +304,14 @@ const handleSchemaChange = (code) => {
 />
 
       <input
+  ref={sqlFileInputRef}
+  type="file"
+  accept="*/*"
+  className="hidden"
+  onChange={handleSQLImport}
+/>
+
+      <input
   ref={restoreFileInputRef}
   type="file"
   accept=".json,application/json"
@@ -274,6 +333,7 @@ const handleSchemaChange = (code) => {
   )
     }
     onImport={() => fileInputRef.current?.click()}
+   onImportSQL={() => sqlFileInputRef.current?.click()} 
     onRestoreWorkspace={() =>
   restoreFileInputRef.current?.click()
     }
