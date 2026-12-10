@@ -26,8 +26,14 @@ import '@xyflow/react/dist/style.css'
 
 // import { useCallback, useEffect, useState } from 'react'
 import { useCallback, useEffect, useState, useRef } from 'react'
-import { Workflow, Maximize, WandSparkles, Download } from 'lucide-react'
-
+import {
+  Workflow,
+  Maximize,
+  WandSparkles,
+  Download,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react'
 import { Icon } from '@iconify/react'
 
 
@@ -569,7 +575,40 @@ function CanvasContent({ schema, error, onRelationshipCreate }) {
 
   const canvasRef = useRef(null)
 
+  const fullscreenRef = useRef(null)
+const [isFullscreen, setIsFullscreen] = useState(false)
 
+  useEffect(() => {
+  const handleFullscreenChange = () => {
+    setIsFullscreen(
+      document.fullscreenElement === fullscreenRef.current
+    )
+  }
+
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
+
+  return () => {
+    document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  }
+}, [])
+
+const toggleFullscreen = async () => {
+  try {
+    const element = fullscreenRef.current
+
+    if (!element) return
+
+    if (document.fullscreenElement === element) {
+      await document.exitFullscreen()
+    } else if (document.fullscreenElement) {
+      await document.exitFullscreen()
+    } else {
+      await element.requestFullscreen()
+    }
+  } catch (error) {
+    console.error('Fullscreen toggle failed:', error)
+  }
+}
 
 const exportPNG = async () => {
   if (isExporting) return
@@ -958,8 +997,10 @@ const progressAnimation = animateProgress(
   
   
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0b1120]">
-
+    <div
+  ref={fullscreenRef}
+  className="flex h-full min-h-0 flex-col bg-[#0b1120]"
+>
       {/* Toolbar */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-3">
         {/*  <span className="hidden text-sm font-medium text-slate-300">
@@ -981,15 +1022,17 @@ const progressAnimation = animateProgress(
   <span className="hidden sm:inline">Auto Layout</span>
 </button>
 
-         <button
-  onClick={exportPNG}
-  title="Export PNG"
-  aria-label="Export PNG"
-  className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
->
-  <Download size={16} />
-  <span className="hidden sm:inline">Export PNG</span>
-</button>
+         {!isFullscreen && (
+  <button
+    onClick={exportPNG}
+    title="Export PNG"
+    aria-label="Export PNG"
+    className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+  >
+    <Download size={16} />
+    <span className="hidden sm:inline">Export PNG</span>
+  </button>
+)}
 
 <button
   onClick={() => fitView({ padding: 0.2 })}
@@ -998,6 +1041,19 @@ const progressAnimation = animateProgress(
   className="rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
 >
   <Maximize size={16} />
+</button>
+
+          <button
+  onClick={toggleFullscreen}
+  title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+  aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+  className="rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+>
+  {isFullscreen ? (
+    <Minimize2 size={16} />
+  ) : (
+    <Maximize2 size={16} />
+  )}
 </button>
         </div>
       </div>
