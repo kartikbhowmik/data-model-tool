@@ -26,6 +26,7 @@ import '@xyflow/react/dist/style.css'
 
 // import { useCallback, useEffect, useState } from 'react'
 import { useCallback, useEffect, useState, useRef } from 'react'
+
 import {
   Workflow,
   Maximize,
@@ -33,7 +34,12 @@ import {
   Download,
   Maximize2,
   Minimize2,
+  Lock,
+  LockOpen,
+  Map,
 } from 'lucide-react'
+
+
 import { Icon } from '@iconify/react'
 
 
@@ -578,6 +584,18 @@ function CanvasContent({ schema, error, onRelationshipCreate }) {
   const fullscreenRef = useRef(null)
 const [isFullscreen, setIsFullscreen] = useState(false)
 
+  const [showMiniMap, setShowMiniMap] = useState(() => {
+  const saved = localStorage.getItem('erd-show-minimap')
+  return saved === null ? true : saved === 'true'
+})
+
+  useEffect(() => {
+  localStorage.setItem(
+    'erd-show-minimap',
+    String(showMiniMap)
+  )
+}, [showMiniMap])
+
   useEffect(() => {
   const handleFullscreenChange = () => {
     setIsFullscreen(
@@ -1044,6 +1062,19 @@ const progressAnimation = animateProgress(
 </button>
 
           <button
+  onClick={() => setShowMiniMap((prev) => !prev)}
+  title={showMiniMap ? 'Hide Canvas Preview' : 'Show Canvas Preview'}
+  aria-label={showMiniMap ? 'Hide Canvas Preview' : 'Show Canvas Preview'}
+  className={`rounded-md p-2 ${
+    showMiniMap
+      ? 'text-blue-400 hover:bg-slate-800'
+      : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+  }`}
+>
+  <Map size={16} />
+</button>
+
+          <button
   onClick={toggleFullscreen}
   title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
   aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
@@ -1099,11 +1130,21 @@ zoomOnPinch={true}
             className="!overflow-hidden !rounded-lg !border-slate-700 !bg-slate-800"
           />
 
-          <MiniMap
-            nodeColor="#3b82f6"
-            maskColor="rgba(2, 6, 23, 0.7)"
-            className="!border-slate-700 !bg-slate-900"
-          />
+          {showMiniMap && (
+  <MiniMap
+    position="bottom-right"
+    nodeColor={(node) => node.data?.color || '#3b82f6'}
+    nodeStrokeColor={(node) => node.data?.color || '#3b82f6'}
+    nodeStrokeWidth={2}
+    nodeBorderRadius={5}
+    maskColor="rgba(2, 6, 23, 0.65)"
+    bgColor="#0f172a"
+    pannable
+    zoomable
+    className="!h-28 !w-40 !overflow-hidden !rounded-xl !border !border-slate-700/80 !shadow-xl"
+  />
+)}
+          
         </ReactFlow>
 {pendingConnection && (
   <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
