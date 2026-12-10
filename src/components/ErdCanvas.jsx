@@ -13,7 +13,7 @@ import {
   Position,
   BaseEdge,
   EdgeLabelRenderer,
-  getBezierPath,
+  getSmoothStepPath,
   useReactFlow,
   useNodesState,
   useEdgesState,
@@ -211,16 +211,25 @@ function RelationshipEdge({
   style,
   label,
 }) {
-  const [edgePath, labelX, labelY] = getBezierPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  })
+  const [edgePath, labelX, labelY] = getSmoothStepPath({
+  sourceX,
+  sourceY,
+  sourcePosition,
+  targetX,
+  targetY,
+  targetPosition,
+  borderRadius: 12,
+  offset: 30,
+})
 
-  const color = style?.stroke || '#64748b'
+  const color = style?.stroke || '#94a3b8'
+
+const edgeStyle = {
+  ...style,
+  stroke: color,
+  strokeWidth: 2,
+  opacity: 0.9,
+}
 
   function Cardinality({ type, x, y, reverse = false }) {
     return (
@@ -257,7 +266,7 @@ function RelationshipEdge({
       <BaseEdge
         id={id}
         path={edgePath}
-        style={style}
+        style={edgeStyle}
       />
 
       <EdgeLabelRenderer>
@@ -294,10 +303,12 @@ function RelationshipEdge({
 
       <EdgeLabelRenderer>
         <div
-          className="nodrag nopan absolute rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-bold text-slate-100 shadow-lg"
+          className="nodrag nopan absolute rounded-md border border-slate-600/80 bg-slate-900 px-2 py-1 text-xs font-semibold text-slate-100 shadow-xl"
           style={{
             transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
             pointerEvents: 'all',
+            zIndex: 10,
+whiteSpace: 'nowrap',
           }}
         >
           {label}
@@ -424,7 +435,8 @@ function createRelationshipEdges(relationships, tables) {
 },
 
       type: 'relationship',
-      animated: false,
+animated: false,
+zIndex: 1,
 
       label: cardinality,
       labelShowBg: true,
@@ -1109,6 +1121,9 @@ const progressAnimation = animateProgress(
         <ReactFlow
           nodes={nodes}
           edges={edges}
+          elevateEdgesOnSelect={true}
+          edgesFocusable={true}
+edgesReconnectable={false}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
