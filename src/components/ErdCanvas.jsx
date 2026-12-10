@@ -26,7 +26,7 @@ import '@xyflow/react/dist/style.css'
 
 // import { useCallback, useEffect, useState } from 'react'
 import { useCallback, useEffect, useState, useRef } from 'react'
-import { Maximize, WandSparkles, Download } from 'lucide-react'
+import { Workflow, Maximize, WandSparkles, Download } from 'lucide-react'
 
 import { Icon } from '@iconify/react'
 
@@ -446,56 +446,243 @@ function createRelationshipEdges(relationships, tables) {
   })
 }
 
+
+function ProcessingOverlay({ type, progress }) {
+  const isExport = type === 'export'
+
+  return (
+    <div className="absolute inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-xs overflow-hidden rounded-2xl border border-slate-700/80 bg-[#111827]/95 p-6 text-center shadow-2xl shadow-blue-950/30">
+
+        {/* Animated icon border */}
+        <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center">
+
+          <svg
+            className="absolute inset-0 h-full w-full -rotate-90"
+            viewBox="0 0 64 64"
+          >
+            <circle
+              cx="32"
+              cy="32"
+              r="29"
+              fill="none"
+              stroke="#334155"
+              strokeWidth="2"
+            />
+
+            <circle
+              cx="32"
+              cy="32"
+              r="29"
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray={`${(progress / 100) * 182.2} 182.2`}
+              className="transition-all duration-75 ease-linear"
+            />
+          </svg>
+
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
+            {isExport ? (
+              <Download size={22} />
+            ) : (
+              <Workflow size={22} />
+            )}
+          </div>
+        </div>
+
+        <h3 className="text-base font-semibold text-white">
+          {isExport ? 'Exporting Diagram' : 'Arranging Diagram'}
+        </h3>
+
+        <p className="mt-2 text-xs leading-5 text-slate-400">
+          {isExport
+            ? 'Preparing your high-quality PNG image. Please wait...'
+            : 'Organizing tables and relationships for a cleaner layout...'}
+        </p>
+
+        {/* Progress bar */}
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-800">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-400 to-blue-400 transition-all duration-75 ease-linear"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        {/* Percentage */}
+        <div className="mt-3 flex items-center justify-between">
+          <span className="text-[10px] font-medium tracking-widest text-blue-400">
+            PROCESSING
+          </span>
+
+          <span className="text-sm font-bold tabular-nums text-cyan-400">
+            {Math.round(progress)}%
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
+const MIN_PROCESSING_TIME = 4000
+
+// How long the popup stays visible after reaching 100%.
+const COMPLETION_HOLD_TIME = 1000
+
+const waitForMinimumTime = (startTime) => {
+  const elapsed = Date.now() - startTime
+  const remaining = Math.max(0, MIN_PROCESSING_TIME - elapsed)
+
+  return new Promise((resolve) => {
+    setTimeout(resolve, remaining)
+  })
+}
+
+
+const animateProgress = (setProgress, startTime) => {
+  return new Promise((resolve) => {
+    const update = () => {
+      const elapsed = Date.now() - startTime
+      const percentage = Math.min(
+        100,
+        (elapsed / MIN_PROCESSING_TIME) * 100
+      )
+
+      setProgress(percentage)
+
+      if (percentage >= 100) {
+        resolve()
+      } else {
+        requestAnimationFrame(update)
+      }
+    }
+
+    update()
+  })
+}
+
+
 function CanvasContent({ schema, error, onRelationshipCreate }) {
   const { fitView, getNodes } = useReactFlow()
 
   const canvasRef = useRef(null)
 
+
+
 const exportPNG = async () => {
+  if (isExporting) return
+
+  let animationFrame = null
+  let resolveProgress = null
+
+  setExportProgress(0)
+  setIsExporting(true)
+
   try {
-    const nodes = getNodes()
-
-    if (!nodes.length) {
-      alert('No diagram available to export.')
-      return
-    }
-
-    const flowElement = canvasRef.current?.querySelector(
-      '.react-flow__viewport'
-    )
-
-    if (!flowElement) {
-      throw new Error('ERD viewport not found.')
-    }
-
-    const bounds = getNodesBounds(nodes)
-
-    const padding = 100
-
-    const width = Math.ceil(bounds.width + padding * 2)
-    const height = Math.ceil(bounds.height + padding * 2)
-
-    const canvas = await toCanvas(flowElement, {
-      width,
-      height,
-      pixelRatio: 2,
-      backgroundColor: '#0b1120',
-      cacheBust: true,
-
-      style: {
-        width: `${width}px`,
-        height: `${height}px`,
-        transform: `translate(${padding - bounds.x}px, ${padding - bounds.y}px) scale(1)`,
-        transformOrigin: 'top left',
-      },
+    // Allow the popup to render before starting heavy work.
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve)
+      })
     })
 
-    if (!canvas.width || !canvas.height) {
-      throw new Error('Failed to generate PNG.')
+    // Progress animation: 0% to 95%.
+    // Limit elapsed time credited per frame to prevent sudden jumps.
+    const progressAnimation = new Promise((resolve) => {
+      resolveProgress = resolve
+
+      let previousTime = null
+      let animationElapsed = 0
+
+      const updateProgress = (timestamp) => {
+        if (previousTime !== null) {
+          const frameDelta = Math.min(
+            timestamp - previousTime,
+            50
+          )
+
+          animationElapsed += Math.max(0, frameDelta)
+        }
+
+        previousTime = timestamp
+
+        const progress = Math.min(
+          95,
+          (animationElapsed / MIN_PROCESSING_TIME) * 95
+        )
+
+        setExportProgress(progress)
+
+        if (progress >= 95) {
+          resolve()
+        } else {
+          animationFrame = requestAnimationFrame(updateProgress)
+        }
+      }
+
+      animationFrame = requestAnimationFrame(updateProgress)
+    })
+
+    // Actual PNG generation runs alongside the animation.
+    const exportTask = async () => {
+      const nodes = getNodes()
+
+      if (!nodes.length) {
+        throw new Error('No diagram available to export.')
+      }
+
+      const flowElement = canvasRef.current?.querySelector(
+        '.react-flow__viewport'
+      )
+
+      if (!flowElement) {
+        throw new Error('ERD viewport not found.')
+      }
+
+      const bounds = getNodesBounds(nodes)
+      const padding = 100
+
+      const width = Math.ceil(bounds.width + padding * 2)
+      const height = Math.ceil(bounds.height + padding * 2)
+
+      const canvas = await toCanvas(flowElement, {
+        width,
+        height,
+        pixelRatio: 2,
+        backgroundColor: '#0b1120',
+        cacheBust: true,
+        style: {
+          width: `${width}px`,
+          height: `${height}px`,
+          transform: `translate(${padding - bounds.x}px, ${padding - bounds.y}px) scale(1)`,
+          transformOrigin: 'top left',
+        },
+      })
+
+      if (!canvas.width || !canvas.height) {
+        throw new Error('Failed to generate PNG.')
+      }
+
+      return canvas.toDataURL('image/png')
     }
 
-    const dataUrl = canvas.toDataURL('image/png')
+    // Wait for BOTH the animation and PNG generation.
+    const [, dataUrl] = await Promise.all([
+  progressAnimation,
+  exportTask(),
+])
 
+    // Export is ready: complete progress.
+    setExportProgress(100)
+
+    // Keep the popup visible at 100%.
+    await new Promise((resolve) => {
+      setTimeout(resolve, COMPLETION_HOLD_TIME)
+    })
+
+    // Start download.
     const link = document.createElement('a')
     link.download = 'erd-diagram.png'
     link.href = dataUrl
@@ -504,11 +691,30 @@ const exportPNG = async () => {
   } catch (error) {
     console.error('PNG export failed:', error)
     alert(`PNG export failed: ${error.message}`)
+
+  } finally {
+    if (animationFrame !== null) {
+      cancelAnimationFrame(animationFrame)
+    }
+
+    // Stop any unfinished animation after an error.
+    resolveProgress?.()
+
+    setIsExporting(false)
   }
 }
+
+
+  
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
+  
+  const [isAutoLayouting, setIsAutoLayouting] = useState(false)
+const [isExporting, setIsExporting] = useState(false)
 
+const [autoLayoutProgress, setAutoLayoutProgress] = useState(0)
+const [exportProgress, setExportProgress] = useState(0)
+  
   const [pendingConnection, setPendingConnection] = useState(null)
 
 const [selectedCardinality, setSelectedCardinality] = useState(
@@ -545,6 +751,7 @@ const cancelRelationship = () => {
 }
 
   // Update diagram when a valid schema arrives.
+  {/* 
 useEffect(() => {
   if (!schema?.success) return
 
@@ -579,14 +786,35 @@ useEffect(() => {
   )
 }, [schema, setNodes, setEdges])
 
+  */}
 
-  // autoLayout
-  const autoLayout = useCallback(() => {
-  const graph = new dagre.graphlib.Graph()
+  useEffect(() => {
+  if (!schema?.success) return
 
-  graph.setDefaultEdgeLabel(() => ({}))
+  const junctionTables = generateJunctionTables(
+    schema.relationships,
+    schema.tables
+  )
 
-  graph.setGraph({
+  const allTables = [
+    ...schema.tables,
+    ...junctionTables,
+  ]
+
+  const allRelationships = [
+    ...schema.relationships.filter(
+      (relationship) => relationship.operator !== '<>'
+    ),
+    ...junctionTables.flatMap(
+      (table) => table.relationships
+    ),
+  ]
+
+  const layoutGraph = new dagre.graphlib.Graph()
+
+  layoutGraph.setDefaultEdgeLabel(() => ({}))
+
+  layoutGraph.setGraph({
     rankdir: 'LR',
     nodesep: 80,
     ranksep: 120,
@@ -594,76 +822,183 @@ useEffect(() => {
     marginy: 50,
   })
 
-  nodes.forEach((node) => {
-    const height = Math.max(
-      100,
-      55 + (node.data.columns?.length || 0) * 37
-    )
-
-    graph.setNode(node.id, {
+  allTables.forEach((table) => {
+    layoutGraph.setNode(table.id, {
       width: 240,
-      height,
+      height: Math.max(
+        100,
+        55 + (table.columns?.length || 0) * 37
+      ),
     })
   })
 
-  edges.forEach((edge) => {
-    graph.setEdge(edge.source, edge.target)
+  allRelationships.forEach((relationship) => {
+    layoutGraph.setEdge(
+      relationship.sourceTable,
+      relationship.targetTable
+    )
   })
 
-  dagre.layout(graph)
+  dagre.layout(layoutGraph)
 
-  const layoutedNodes = nodes.map((node) => {
-    const position = graph.node(node.id)
+  const layoutedNodes = allTables.map((table) => {
+    const position = layoutGraph.node(table.id)
 
     return {
-      ...node,
+      id: table.id,
+      type: 'table',
       position: {
         x: position.x - 120,
         y: position.y - position.height / 2,
+      },
+      data: {
+        name: table.name,
+        color: table.color,
+        icon: table.icon,
+        columns: table.columns,
+        isJunctionTable: table.isJunctionTable || false,
+      },
+      style: {
+        width: 240,
       },
     }
   })
 
   setNodes(layoutedNodes)
 
-  setTimeout(() => {
-    fitView({ padding: 0.2, duration: 500 })
-  }, 50)
-}, [nodes, edges, setNodes, fitView])
+  setEdges(
+    createRelationshipEdges(allRelationships, allTables)
+  )
+}, [schema, setNodes, setEdges])
 
+  // autoLayout
+  // Auto Layout
+const autoLayout = useCallback(async () => {
+  if (isAutoLayouting || nodes.length === 0) return
+
+  const startTime = Date.now()
+
+setAutoLayoutProgress(0)
+setIsAutoLayouting(true)
+
+const progressAnimation = animateProgress(
+  setAutoLayoutProgress,
+  startTime
+)
+
+  try {
+    // Allow the processing popup to render
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    const graph = new dagre.graphlib.Graph()
+
+    graph.setDefaultEdgeLabel(() => ({}))
+
+    graph.setGraph({
+      rankdir: 'LR',
+      nodesep: 80,
+      ranksep: 120,
+      marginx: 50,
+      marginy: 50,
+    })
+
+    nodes.forEach((node) => {
+      const height = Math.max(
+        100,
+        55 + (node.data.columns?.length || 0) * 37
+      )
+
+      graph.setNode(node.id, {
+        width: 240,
+        height,
+      })
+    })
+
+    edges.forEach((edge) => {
+      graph.setEdge(edge.source, edge.target)
+    })
+
+    dagre.layout(graph)
+
+    const layoutedNodes = nodes.map((node) => {
+      const position = graph.node(node.id)
+
+      return {
+        ...node,
+        position: {
+          x: position.x - 120,
+          y: position.y - position.height / 2,
+        },
+      }
+    })
+
+    setNodes(layoutedNodes)
+
+    fitView({ padding: 0.2, duration: 500 })
+
+  } catch (error) {
+    console.error('Auto layout failed:', error)
+    alert('Unable to arrange the diagram.')
+
+  }finally {
+  await Promise.all([
+    waitForMinimumTime(startTime),
+    progressAnimation,
+  ])
+
+  setAutoLayoutProgress(100)
+
+  await new Promise((resolve) =>
+    setTimeout(resolve, COMPLETION_HOLD_TIME)
+  )
+
+  setIsAutoLayouting(false)
+}
+}, [nodes, edges, setNodes, fitView, isAutoLayouting])
+  
+  
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0b1120]">
 
       {/* Toolbar */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-3">
-        <span className="text-sm font-medium text-slate-300">
-          ERD Canvas
-        </span>
+        {/*  <span className="hidden text-sm font-medium text-slate-300">
+         <Code2 size={16} className="text-blue-400" /> ERD Canvas
+        </span>*/}
+
+        <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
+         <Workflow size={16} className="text-blue-400" /> ERD Canvas
+        </div>
 
         <div className="flex items-center gap-1">
           <button
-            onClick={autoLayout}
-            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
-          >
-            <WandSparkles size={14} />
-            Auto Layout
-          </button>
-
-          <button
-  onClick={exportPNG}
+  onClick={autoLayout}
+  title="Auto Layout"
+  aria-label="Auto Layout"
   className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
 >
-  <Download size={14} />
-  Export PNG
+  <WandSparkles size={16} />
+  <span className="hidden sm:inline">Auto Layout</span>
 </button>
 
-          <button
-            onClick={() => fitView({ padding: 0.2 })}
-            className="rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
-            title="Fit View"
-          >
-            <Maximize size={15} />
-          </button>
+         <button
+  onClick={exportPNG}
+  title="Export PNG"
+  aria-label="Export PNG"
+  className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+>
+  <Download size={16} />
+  <span className="hidden sm:inline">Export PNG</span>
+</button>
+
+<button
+  onClick={() => fitView({ padding: 0.2 })}
+  title="Fit View"
+  aria-label="Fit View"
+  className="rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+>
+  <Maximize size={16} />
+</button>
         </div>
       </div>
 
@@ -757,7 +1092,19 @@ useEffect(() => {
     </div>
   </div>
 )}
-        
+  {isAutoLayouting && (
+  <ProcessingOverlay
+    type="layout"
+    progress={autoLayoutProgress}
+  />
+)}
+
+{isExporting && (
+  <ProcessingOverlay
+    type="export"
+    progress={exportProgress}
+  />
+)}
       </div>
     </div>
   )

@@ -6,11 +6,6 @@ import {
   FolderOpen,
   Plus,
   Search,
-  Settings,
-  ChevronDown,
-  FileJson,
-  Upload,
-  Download,
   Pencil,
   Copy,
   Trash2,
@@ -102,17 +97,18 @@ export default function Sidebar({ onClose }) {
           </div>
 
           <span className="font-bold text-white">
-            Data Modeler
+            React Data Modeler
           </span>
         </div>
 
         {onClose && (
           <button
-            onClick={onClose}
-            className="rounded p-2 hover:bg-slate-800"
-          >
-            <X size={18} />
-          </button>
+  onClick={onClose}
+  aria-label="Close sidebar"
+  className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+>
+  <X size={18} />
+</button>
         )}
       </div>
 
@@ -127,15 +123,26 @@ export default function Sidebar({ onClose }) {
         </button>
 
         <div className="flex items-center gap-2 rounded-lg border border-slate-700 px-3">
-          <Search size={16} className="shrink-0 text-slate-500" />
+  <Search size={16} className="shrink-0 text-slate-500" />
 
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects..."
-            className="w-full bg-transparent py-2 text-sm text-white outline-none placeholder:text-slate-500"
-          />
-        </div>
+  <input
+    value={search}
+    onChange={(e) => setSearch(e.target.value)}
+    placeholder="Search projects..."
+    aria-label="Search projects"
+    className="w-full min-w-0 bg-transparent py-2 text-sm text-white outline-none placeholder:text-slate-500"
+  />
+
+  {search && (
+    <button
+      onClick={() => setSearch('')}
+      aria-label="Clear project search"
+      className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-700 hover:text-white"
+    >
+      <X size={14} />
+    </button>
+  )}
+</div>
       </div>
 
       {/* Project list */}
@@ -143,7 +150,6 @@ export default function Sidebar({ onClose }) {
 
         <div className="mb-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
           <span>Workspace · {projects.length}</span>
-          <ChevronDown size={15} />
         </div>
 
         <div className="space-y-1">
@@ -166,11 +172,12 @@ export default function Sidebar({ onClose }) {
                       setActiveProject(project.id)
                       onClose?.()
                     }}
-                    className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-sm ${
+                    className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                       active
                         ? 'text-blue-400'
                         : 'text-slate-400 hover:text-white'
                     }`}
+                    aria-current={active ? 'page' : undefined}
                   >
                     <FolderOpen size={16} className="shrink-0" />
 
@@ -183,7 +190,8 @@ export default function Sidebar({ onClose }) {
                     <button
                       onClick={() => handleRename(project)}
                       title="Rename"
-                      className="rounded p-1.5 text-slate-500 hover:bg-slate-700 hover:text-white"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      aria-label="Rename project"
                     >
                       <Pencil size={13} />
                     </button>
@@ -191,7 +199,8 @@ export default function Sidebar({ onClose }) {
                     <button
                       onClick={() => handleDuplicate(project)}
                       title="Duplicate"
-                      className="rounded p-1.5 text-slate-500 hover:bg-slate-700 hover:text-white"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      aria-label="Duplicate project"
                     >
                       <Copy size={13} />
                     </button>
@@ -199,7 +208,8 @@ export default function Sidebar({ onClose }) {
                     <button
                       onClick={() => handleDelete(project)}
                       title="Delete"
-                      className="rounded p-1.5 text-slate-500 hover:bg-red-500/10 hover:text-red-400"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      aria-label="Delete project"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -210,34 +220,36 @@ export default function Sidebar({ onClose }) {
           })}
 
           {filteredProjects.length === 0 && (
-            <p className="px-3 py-5 text-center text-xs text-slate-500">
-              No projects found
-            </p>
-          )}
-        </div>
+  <div className="flex flex-col items-center gap-2 px-3 py-8 text-center">
+    <FolderOpen size={24} className="text-slate-600" />
 
-        <div className="mb-3 mt-8 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Import / Export
-        </div>
+    <p className="text-sm font-medium text-slate-400">
+      No projects found
+    </p>
 
-        <div className="space-y-1">
-          <SidebarAction icon={<Upload size={16} />} label="Import JSON / SQL" />
-          <SidebarAction icon={<Download size={16} />} label="Export Project" />
-          <SidebarAction icon={<FileJson size={16} />} label="Export JSON" />
+    <p className="text-xs text-slate-600">
+      Try another search term.
+    </p>
+
+    {search && (
+      <button
+        onClick={() => setSearch('')}
+        className="mt-1 text-xs font-medium text-blue-400 hover:text-blue-300"
+      >
+        Clear search
+      </button>
+    )}
+  </div>
+)}
         </div>
       </div>
 
       {/* Footer */}
       <div className="shrink-0 border-t border-slate-800 p-3">
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-slate-800 hover:text-white">
-          <Settings size={17} />
-          Settings
-        </button>
-
         <div className="mt-3 rounded-lg bg-slate-800/70 p-3">
           <p className="text-sm font-medium text-white">
-            Data Modeler
-          </p>
+  React Data Modeler
+</p>
           <p className="mt-1 text-xs text-slate-500">
             Local workspace · v1.0
           </p>

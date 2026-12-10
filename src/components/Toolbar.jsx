@@ -1,14 +1,16 @@
 import {
   Menu,
-  Share2,
   Download,
   Upload,
-  MoreHorizontal,
-  ChevronDown,
   Cloud,
+  FileJson,
+  Files,
+  RotateCcw,
 } from 'lucide-react'
 
-import { useState } from 'react'
+import { SiPostgresql } from '@icons-pack/react-simple-icons'
+
+import { useEffect, useRef, useState } from 'react'
 
 export default function Toolbar({
   onMenuClick,
@@ -22,157 +24,173 @@ export default function Toolbar({
 }) {
   const [exportOpen, setExportOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
-  
-  return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-[#111827] px-3 md:px-5">
 
-      <div className="flex min-w-0 items-center gap-3">
+  const dropdownRef = useRef(null)
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target)
+      ) {
+        setImportOpen(false)
+        setExportOpen(false)
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setImportOpen(false)
+        setExportOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [])
+
+  return (
+    <header className="relative z-50 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#111827] px-4 sm:px-4 md:px-5">
+
+      {/* Left: Project information */}
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <button
           onClick={onMenuClick}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 lg:hidden"
+          aria-label="Open navigation menu"
+          className="hidden rounded-lg p-2 text-slate-400 hover:bg-slate-800 lg:flex"
         >
           <Menu size={20} />
         </button>
 
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-sm font-semibold text-white md:text-base">
-              {projectName || 'Untitled Project'}
-            </h1>
+          <h1 className="truncate text-sm font-semibold text-white md:text-base">
+            {projectName || 'Untitled Project'}
+          </h1>
 
-            <ChevronDown size={15} className="text-slate-500" />
-          </div>
-
-          <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+          <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 sm:text-xs">
             <Cloud size={12} />
-            Saved locally
+            <span>Saved locally</span>
           </div>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          disabled
-          className="hidden cursor-not-allowed items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-500 sm:flex"
-        >
-          <Share2 size={15} />
-          Share
-        </button>
-
-        {/* <button
-  onClick={onExport}
-  className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500"
->
-  <Download size={15} />
-  <span className="hidden sm:inline">Export</span>
-</button> */}
-
+      {/* Right: Import and Export */}
+      <div
+        className="relative flex shrink-0 items-center gap-4 sm:gap-2"
+        ref={dropdownRef}
+      >
+        {/* Import */}
         <div className="relative">
-          <div className="relative">
-  <div className="flex items-center">
-    <button
-      onClick={() => {
-        onImport()
-        setImportOpen(false)
-      }}
-      className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-100 rounded-l-lg"
-    >
-      <Upload size={16} />
-      Import JSON
-    </button>
+          <div className="flex items-center hover:bg-gray-800 rounded-lg border border-gray-800">
+            <button
+              onClick={() => {
+                setImportOpen((open) => !open)
+                setExportOpen(false)
+              }}
+              className="flex h-9 items-center gap-1 rounded-l-lg px-2 text-xs font-medium text-slate-300 sm:gap-2 sm:px-3 sm:text-sm"
+            >
+              <Upload size={15} />
+              <span className="hidden sm:inline">Import</span>
+            </button>
 
-    <button
-      onClick={() => setImportOpen(!importOpen)}
-      className="px-2 py-2 hover:bg-gray-100 rounded-r-lg"
-      title="More import options"
-    >
-      <ChevronDown size={14} />
-    </button>
-  </div>
+            
+          </div>
 
-  {importOpen && (
-    <div className="absolute right-0 top-full mt-2 w-56 bg-[#111827] border border-gray-200 rounded-lg shadow-lg z-50 py-1">
-      <button
-        onClick={() => {
-          onImport()
-          setImportOpen(false)
-        }}
-        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
-      >
-        Import JSON Project
-      </button>
+          {importOpen && (
+            <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-slate-700 bg-[#111827] py-1 shadow-xl">
+              <button
+  onClick={() => {
+    onImport()
+    setImportOpen(false)
+  }}
+  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
+>
+  <FileJson size={16} />
+  JSON
+</button>
 
-      <button
-        onClick={() => {
-          onImportSQL()
-          setImportOpen(false)
-        }}
-        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
-      >
-        Import PostgreSQL SQL
-      </button>
-    </div>
-  )}
-</div>
-          
-  <button
-    onClick={() => setExportOpen((open) => !open)}
-    className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500"
-  >
-    <Download size={15} />
-    <span className="hidden sm:inline">Export</span>
-    <ChevronDown size={14} />
-  </button>
+<button
+  onClick={() => {
+    onImportSQL()
+    setImportOpen(false)
+  }}
+  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
+>
+  <SiPostgresql size={16} />
+  PostgreSQL
+</button>
+            </div>
+          )}
+        </div>
 
-  {exportOpen && (
-    <div className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-lg border border-slate-700 bg-[#111827] shadow-xl">
-      <button
-        onClick={() => {
-          onExport?.()
-          setExportOpen(false)
-        }}
-        className="block w-full px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
-      >
-        Export Active Project
-      </button>
+        {/* Export */}
+        <div className="relative">
+          <button
+            onClick={() => {
+              setExportOpen((open) => !open)
+              setImportOpen(false)
+            }}
+            className="flex h-9 items-center gap-1 rounded-lg bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-500 sm:gap-2 sm:px-3 sm:text-sm"
+            aria-label="Export options"
+            aria-expanded={exportOpen}
+          >
+            <Download size={15} />
+            <span className="hidden sm:inline">Export</span>
+          </button>
 
-      <button
+          {exportOpen && (
+            <div className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-lg border border-slate-700 bg-[#111827] shadow-xl">
+              <button
+  onClick={() => {
+    onExport?.()
+    setExportOpen(false)
+  }}
+  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
+>
+  <FileJson size={16} />
+  JSON ({projectName})
+</button>
+
+<button
   onClick={() => {
     onExportPostgres?.()
     setExportOpen(false)
   }}
-  className="block w-full px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
+  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
 >
-  Export PostgreSQL SQL
+  <SiPostgresql size={16} />
+  PostgreSQL ({projectName})
 </button>
 
-      <button
-        onClick={() => {
-          onExportWorkspace?.()
-          setExportOpen(false)
-        }}
-        className="block w-full px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
-      >
-        Export Complete Workspace
-      </button>
-      <button
+<button
+  onClick={() => {
+    onExportWorkspace?.()
+    setExportOpen(false)
+  }}
+  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-slate-300 hover:bg-slate-800"
+>
+  <Files size={16} />
+  JSON (All Workspace)
+</button>
+
+<button
   onClick={() => {
     onRestoreWorkspace?.()
     setExportOpen(false)
   }}
-  className="block w-full border-t border-slate-700 px-4 py-3 text-left text-sm text-amber-400 hover:bg-slate-800"
+  className="flex w-full items-center gap-3 border-t border-slate-700 px-4 py-3 text-left text-sm text-amber-400 hover:bg-slate-800"
 >
+  <RotateCcw size={16} />
   Restore Workspace
 </button>
-    </div>
-  )}
-</div>
-
-        
-
-        <button className="rounded-lg p-2 text-slate-400 hover:bg-slate-800">
-          <MoreHorizontal size={19} />
-        </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   )

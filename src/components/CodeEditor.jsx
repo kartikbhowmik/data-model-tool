@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { Code2, Play, RotateCcw } from 'lucide-react'
+
 import CodeMirror from '@uiw/react-codemirror'
 // import { autocompletion } from '@codemirror/autocomplete'
 /*import {
@@ -198,8 +199,7 @@ const handleFormat = () => {
     <div className="flex h-full flex-col bg-[#0b1120]">
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-800 px-4">
         <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
-          <Code2 size={16} className="text-blue-400" />
-          Schema Code
+         <Code2 size={16} className="text-blue-400" /> Schema Code
         </div>
 
         <div className="flex gap-2">
