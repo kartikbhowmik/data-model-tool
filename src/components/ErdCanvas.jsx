@@ -1085,6 +1085,9 @@ const progressAnimation = animateProgress(
           onConnect={handleConnect}
           fitView
           fitViewOptions={{ padding: 0.2 }}
+          minZoom={0.2}
+maxZoom={3}
+zoomOnPinch={true}
           nodesDraggable
           nodesConnectable
           elementsSelectable
