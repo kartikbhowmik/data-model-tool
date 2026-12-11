@@ -18,6 +18,7 @@ import {
   useNodesState,
   useEdgesState,
   getNodesBounds,
+  useNodes,
 } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
@@ -36,7 +37,7 @@ import {
   Minimize2,
   Lock,
   LockOpen,
-  Map,
+  Map as MapIcon,
 } from 'lucide-react'
 
 
@@ -199,8 +200,172 @@ function TableNode({ data }) {
 
 
 
+
+function findObstacleAwarePath(
+  start,
+  end,
+  obstacles,
+  sourcePosition = 'right',
+  targetPosition = 'left'
+) {
+  const GRID = 20
+  const CLEARANCE = 20
+  const LEAD_DISTANCE = 40
+
+  const getDirection = (position) => {
+    switch (position) {
+      case 'left':
+        return { x: -1, y: 0 }
+      case 'right':
+        return { x: 1, y: 0 }
+      case 'top':
+        return { x: 0, y: -1 }
+      case 'bottom':
+        return { x: 0, y: 1 }
+      default:
+        return { x: 1, y: 0 }
+    }
+  }
+
+  const sourceDirection = getDirection(sourcePosition)
+  const targetDirection = getDirection(targetPosition)
+
+  // Move away from the connected table handles.
+  const startLead = {
+    x: start.x + sourceDirection.x * LEAD_DISTANCE,
+    y: start.y + sourceDirection.y * LEAD_DISTANCE,
+  }
+
+  const endLead = {
+    x: end.x + targetDirection.x * LEAD_DISTANCE,
+    y: end.y + targetDirection.y * LEAD_DISTANCE,
+  }
+
+  const toGrid = (point) => ({
+    x: Math.round(point.x / GRID),
+    y: Math.round(point.y / GRID),
+  })
+
+  const startGrid = toGrid(startLead)
+  const endGrid = toGrid(endLead)
+
+  const key = (point) => `${point.x},${point.y}`
+
+  const blocked = (point) => {
+    const x = point.x * GRID
+    const y = point.y * GRID
+
+    return obstacles.some((obstacle) =>
+      x >= obstacle.left - CLEARANCE &&
+      x <= obstacle.right + CLEARANCE &&
+      y >= obstacle.top - CLEARANCE &&
+      y <= obstacle.bottom + CLEARANCE
+    )
+  }
+
+  const heuristic = (a, b) =>
+    Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+
+  const open = [startGrid]
+  const cameFrom = new Map()
+  const gScore = new Map([[key(startGrid), 0]])
+  const fScore = new Map([
+    [key(startGrid), heuristic(startGrid, endGrid)],
+  ])
+
+  const directions = [
+    { x: 1, y: 0 },
+    { x: -1, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+  ]
+
+  let iterations = 0
+  const MAX_ITERATIONS = 15000
+
+  while (open.length && iterations < MAX_ITERATIONS) {
+    iterations++
+
+    open.sort(
+      (a, b) =>
+        (fScore.get(key(a)) ?? Infinity) -
+        (fScore.get(key(b)) ?? Infinity)
+    )
+
+    const current = open.shift()
+    const currentKey = key(current)
+
+    if (currentKey === key(endGrid)) {
+      const gridPath = [current]
+      let pathKey = currentKey
+
+      while (cameFrom.has(pathKey)) {
+        const previous = cameFrom.get(pathKey)
+        gridPath.unshift(previous)
+        pathKey = key(previous)
+      }
+
+      const gridPoints = gridPath.map((point) => ({
+        x: point.x * GRID,
+        y: point.y * GRID,
+      }))
+
+      // Connect the exact lead points to the grid using
+      // orthogonal segments rather than diagonal lines.
+      const startGridPoint = gridPoints[0]
+      const endGridPoint = gridPoints[gridPoints.length - 1]
+
+      return [
+        startLead,
+        { x: startGridPoint.x, y: startLead.y },
+        ...gridPoints,
+        { x: endGridPoint.x, y: endLead.y },
+        endLead,
+      ]
+    }
+
+    for (const direction of directions) {
+      const neighbor = {
+        x: current.x + direction.x,
+        y: current.y + direction.y,
+      }
+
+      const neighborKey = key(neighbor)
+
+      if (
+        blocked(neighbor) &&
+        neighborKey !== key(endGrid)
+      ) {
+        continue
+      }
+
+      const tentativeG =
+        (gScore.get(currentKey) ?? Infinity) + 1
+
+      if (tentativeG < (gScore.get(neighborKey) ?? Infinity)) {
+        cameFrom.set(neighborKey, current)
+        gScore.set(neighborKey, tentativeG)
+        fScore.set(
+          neighborKey,
+          tentativeG + heuristic(neighbor, endGrid)
+        )
+
+        if (!open.some((point) => key(point) === neighborKey)) {
+          open.push(neighbor)
+        }
+      }
+    }
+  }
+
+  return null
+}
+
+
+
 function RelationshipEdge({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -211,7 +376,44 @@ function RelationshipEdge({
   style,
   label,
 }) {
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
+  const nodes = useNodes()
+
+  /*console.log('Relationship routing:', {
+  source,
+  target,
+  totalNodes: nodes.length,
+  tableNodes: nodes.filter((node) => node.type === 'table').length,
+})*/
+
+  const obstacles = nodes
+  .filter((node) => {
+    return (
+      node.type === 'table' &&
+      node.id !== source &&
+      node.id !== target
+    )
+  })
+  .map((node) => {
+    const position = node.positionAbsolute || node.position
+
+    const width = node.measured?.width || node.width || 240
+    const height = node.measured?.height || node.height
+
+    if (!height) return null
+
+    return {
+      left: position.x,
+      top: position.y,
+      right: position.x + width,
+      bottom: position.y + height,
+    }
+  })
+  .filter(Boolean)
+
+ // console.log('Detected obstacles:', obstacles)
+
+ 
+const [smoothPath, smoothLabelX, smoothLabelY] = getSmoothStepPath({
   sourceX,
   sourceY,
   sourcePosition,
@@ -222,6 +424,80 @@ function RelationshipEdge({
   offset: 30,
 })
 
+let edgePath = smoothPath
+let labelX = smoothLabelX
+let labelY = smoothLabelY
+
+try {
+  if (obstacles.length > 0) {
+    const routedPoints = findObstacleAwarePath(
+  { x: sourceX, y: sourceY },
+  { x: targetX, y: targetY },
+  obstacles,
+  sourcePosition,
+  targetPosition
+)
+
+    console.log('A* routing result:', {
+  found: Boolean(routedPoints),
+  points: routedPoints?.length || 0,
+  obstacles: obstacles.length,
+})
+
+    if (routedPoints && routedPoints.length > 1) {
+      const points = [
+        { x: sourceX, y: sourceY },
+        ...routedPoints,
+        { x: targetX, y: targetY },
+      ]
+
+      // Remove unnecessary points on straight sections.
+      const simplified = points.filter((point, index) => {
+        if (index === 0 || index === points.length - 1) {
+          return true
+        }
+
+        const previous = points[index - 1]
+        const next = points[index + 1]
+
+        const sameX =
+          Math.abs(point.x - previous.x) < 0.1 &&
+          Math.abs(point.x - next.x) < 0.1
+
+        const sameY =
+          Math.abs(point.y - previous.y) < 0.1 &&
+          Math.abs(point.y - next.y) < 0.1
+
+        return !sameX && !sameY
+      })
+
+      edgePath = simplified
+        .map((point, index) =>
+          `${index === 0 ? 'M' : 'L'} ${point.x},${point.y}`
+        )
+        .join(' ')
+
+      const middle = simplified[
+        Math.floor(simplified.length / 2)
+      ]
+
+      labelX = middle.x
+      labelY = middle.y
+    }
+  }
+} catch (error) {
+  console.error('Relationship routing failed:', error)
+  console.error('Routing details:', {
+    source,
+    target,
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    obstacles,
+  })
+}
+  
   const color = style?.stroke || '#94a3b8'
 
 const edgeStyle = {
@@ -1083,7 +1359,7 @@ const progressAnimation = animateProgress(
       : 'text-slate-400 hover:bg-slate-800 hover:text-white'
   }`}
 >
-  <Map size={16} />
+  <MapIcon size={16} />
 </button>
 
           <button
